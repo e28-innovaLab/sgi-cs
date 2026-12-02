@@ -7,6 +7,7 @@ import './App.css'
 import Login from './components/Login'
 import Pedidos from './pages/Pedidos.jsx';
 import Actividades from './pages/Actividades.jsx';
+import Usuarios from './pages/Usuarios.jsx';
 import { useStore } from './store.jsx'
 import { DIAS, AREAS } from './data/mocks.js'
 import Calendario from './pages/Calendario.jsx';
@@ -56,11 +57,18 @@ function App() {
   const equipos = state.equipos
   const actividades = state.actividades
   const pedidos = state.pedidos
+  const esAdministrador = state.sesion?.rol?.nombre === 'ADMIN';
 
   const seccionActiva =
     location.pathname === '/'
       ? 'inicio'
       : location.pathname.replace('/', '')
+
+  useEffect(() => {
+    if (seccionActiva === 'usuarios' && !esAdministrador) {
+      irASeccion('inicio');
+    }
+  }, [seccionActiva, esAdministrador]);
 
 
   useEffect(() => {
@@ -332,6 +340,21 @@ async function agregarPedido(event) {
           >
             ▦ <span>Calendario</span>
           </a>
+
+          {esAdministrador && (
+            <a
+              className={`menu-item ${seccionActiva === 'usuarios' ? 'active' : ''}`}
+              href="/usuarios"
+              onClick={event => {
+                event.preventDefault();
+                irASeccion('usuarios');
+              }}
+            >
+              <span>♙</span>
+              <span>Usuarios</span>
+            </a>
+          )}
+
         </nav>
 
         <div className="sidebar-bottom">
@@ -702,6 +725,10 @@ async function agregarPedido(event) {
 
         {seccionActiva === 'actividades' && (
             <Actividades />
+        )}
+
+        {seccionActiva === 'usuarios' && esAdministrador && (
+          <Usuarios />
         )}
 
         {seccionActiva === 'pedidos' && (

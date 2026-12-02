@@ -2848,3 +2848,262 @@ body {
 .pedidos-table .activity-delete-button:hover {
   background: #fff0f0;
 }
+
+
+
+/* ==============================
+   USUARIOS
+============================== */
+
+.usuarios-page {
+  width: 100%;
+}
+
+.usuarios-table-container {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+.usuarios-table {
+  width: 100%;
+  min-width: 1100px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.usuarios-table th:nth-child(1),
+.usuarios-table td:nth-child(1) {
+  width: 12%;
+}
+
+.usuarios-table th:nth-child(2),
+.usuarios-table td:nth-child(2) {
+  width: 18%;
+}
+
+.usuarios-table th:nth-child(3),
+.usuarios-table td:nth-child(3) {
+  width: 22%;
+}
+
+.usuarios-table th:nth-child(4),
+.usuarios-table td:nth-child(4) {
+  width: 16%;
+}
+
+.usuarios-table th:nth-child(5),
+.usuarios-table td:nth-child(5) {
+  width: 14%;
+}
+
+.usuarios-table th:nth-child(6),
+.usuarios-table td:nth-child(6) {
+  width: 9%;
+}
+
+.usuarios-table th:nth-child(7),
+.usuarios-table td:nth-child(7) {
+  width: 9%;
+}
+
+.usuarios-table th,
+.usuarios-table td {
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--siges-border);
+  white-space: nowrap;
+}
+
+.usuarios-table th {
+  color: var(--siges-navy);
+  font-size: 13px;
+  font-weight: 700;
+  background: #f7f9fb;
+}
+
+.usuarios-table td {
+  color: #465365;
+  font-size: 14px;
+}
+
+.usuarios-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.usuarios-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.usuarios-table td[colspan] {
+  padding: 25px;
+  text-align: center;
+  color: #718096;
+}
+
+@media (max-width: 700px) {
+  .usuarios-table th,
+  .usuarios-table td {
+    padding: 11px 12px;
+    font-size: 13px;
+  }
+}
+
+/* Formulario de usuarios */
+
+.usuarios-form {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid #edf0f4;
+}
+
+.usuarios-form h4 {
+  margin: 0 0 8px;
+  color: #26384f;
+  font-size: 17px;
+}
+
+.usuarios-form > p {
+  margin: 0 0 22px;
+  color: #8793a4;
+  font-size: 13px;
+}
+
+.usuarios-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.usuarios-fields .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.usuarios-fields .form-group label {
+  color: #34445a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.usuarios-fields .form-group input,
+.usuarios-fields .form-group select {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid #dfe6ef;
+  border-radius: 8px;
+  padding: 10px 13px;
+  background: #fff;
+  color: #30425a;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.usuarios-fields .form-group input:focus,
+.usuarios-fields .form-group select:focus {
+  outline: none;
+  border-color: #236d68;
+  box-shadow: 0 0 0 3px rgba(35, 109, 104, 0.10);
+}
+
+.usuarios-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.usuarios-form-actions button {
+  min-height: 42px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.usuarios-cancel-button {
+  border: 1px solid #dfe6ef;
+  background: #fff;
+  color: #526176;
+}
+
+.usuarios-cancel-button:hover {
+  background: #f5f7fa;
+}
+
+.usuarios-submit-button {
+  border: none;
+  background: #236d68;
+  color: #fff;
+}
+
+.usuarios-submit-button:hover {
+  background: #195650;
+}
+
+.usuarios-form-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+  .usuarios-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .usuarios-form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .usuarios-form-actions button {
+    width: 100%;
+  }
+}
+
+/* Acciones de usuarios */
+
+.usuarios-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.usuarios-disable-button,
+.usuarios-enable-button {
+  padding: 7px 13px;
+  border-radius: 7px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.usuarios-disable-button {
+  border: 1px solid #dc5555;
+  color: #c43d3d;
+}
+
+.usuarios-disable-button:hover {
+  background: #fff0f0;
+}
+
+.usuarios-enable-button {
+  border: 1px solid #236d68;
+  color: #236d68;
+}
+
+.usuarios-enable-button:hover {
+  background: #eaf3f2;
+}
+
+.usuarios-row-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
