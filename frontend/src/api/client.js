@@ -38,3 +38,19 @@ export async function apiFetch(endpoint, options = {}) {
 
   return data
 }
+
+// DRF puede devolver el enlace siguiente con la dirección interna del backend.
+// Conservamos la ruta de la colección y enviamos cada petición por el proxy /api.
+export async function apiListarTodos(endpoint, options = {}) {
+  const ruta = endpoint.split('?')[0]
+  const registros = []
+  let pagina = endpoint
+  while (pagina) {
+    const respuesta = await apiFetch(pagina, options)
+    if (Array.isArray(respuesta)) return registros.concat(respuesta)
+    if (!Array.isArray(respuesta?.results)) throw new Error('La API devolvió una lista inválida.')
+    registros.push(...respuesta.results)
+    pagina = respuesta.next ? ruta + new URL(respuesta.next, window.location.origin).search : null
+  }
+  return registros
+}

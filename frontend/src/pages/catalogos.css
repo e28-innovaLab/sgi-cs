@@ -1,0 +1,85 @@
+.catalogo-dialog {
+  box-sizing: border-box;
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--siges-border, #dfe6ef);
+  border-radius: 12px;
+  background: white;
+  color: var(--siges-navy, #243650);
+  box-shadow: 0 12px 48px #142b4a33;
+}
+
+.catalogo-dialog::backdrop { background: #142b4a80; }
+.catalogo-dialog h3 { margin: 0 0 1.25rem; }
+
+.catalogo-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.catalogo-form label {
+  display: grid;
+  align-content: start;
+  gap: .4rem;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.catalogo-form :is(input:not([type="checkbox"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #c7d2df;
+  border-radius: 6px;
+  padding: .55rem .7rem;
+  font: inherit;
+  font-weight: 400;
+  background: white;
+  color: inherit;
+}
+
+.catalogo-form textarea { resize: vertical; }
+.catalogo-ancho { grid-column: 1 / -1; }
+
+.catalogo-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-top: 1rem;
+}
+
+.catalogo-form .catalogo-acciones { margin-top: 0; }
+.catalogo-boton {
+  min-height: 38px;
+  padding: .5rem .875rem;
+  border: 1px solid #b8cac9;
+  border-radius: 7px;
+  background: white;
+  color: #235752;
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.catalogo-boton:hover { background: #edf6f5; }
+.catalogo-boton-principal { background: #236d68; border-color: #236d68; color: white; }
+.catalogo-boton-principal:hover { background: #195650; }
+.catalogo-boton-eliminar { border-color: #e6c1c3; color: #9d2530; }
+.catalogo-boton-eliminar:hover { background: #fff1f1; }
+.catalogo-boton:disabled { cursor: not-allowed; opacity: .6; }
+.catalogo-estado-error { color: #9d2530; overflow-wrap: anywhere; }
+
+:is(#espacios, #recursos) .space-card :is(h4, p, .space-details) { overflow-wrap: anywhere; }
+:is(#espacios, #recursos) .space-card .status.available { color: #166544; }
+:is(#espacios, #recursos) .space-card .status.maintenance { color: #8d303e; }
+#espacios .space-card .status.occupied { color: #804d12; }
+
+@media (max-width: 540px) {
+  .catalogo-form { grid-template-columns: minmax(0, 1fr); }
+  :is(#espacios, #recursos) .panel-heading { flex-wrap: wrap; }
+}

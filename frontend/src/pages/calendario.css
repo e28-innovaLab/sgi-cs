@@ -222,6 +222,7 @@
 }
 
 .calendario-vista .mes-dia {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -270,6 +271,10 @@
 }
 
 .calendario-vista .mes-num {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -287,7 +292,17 @@
   color: #ffffff;
 }
 
+.calendario-vista .mes-num::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
 .calendario-vista .mes-act {
+  position: relative;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
   display: block;
   width: 100%;
   box-sizing: border-box;
@@ -474,6 +489,29 @@
 }
 
 /* RESPONSIVE */
+
+.cal-detalle {
+  max-width: min(90vw, 32rem);
+  padding: 24px;
+  border: 1px solid #dce4ed;
+  border-radius: 12px;
+  color: #263b53;
+  overflow-wrap: anywhere;
+}
+
+.cal-detalle::backdrop {
+  background: #142b4a66;
+}
+
+.cal-detalle button {
+  margin-right: 8px;
+  padding: 6px 12px;
+  border: 1px solid #dce4ed;
+  border-radius: 6px;
+  background: #f7f9fc;
+  color: #193653;
+  cursor: pointer;
+}
 
 @media (max-width: 1050px) {
   .calendario-vista .semana {

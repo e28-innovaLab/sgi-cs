@@ -8,10 +8,12 @@ import Login from './components/Login'
 import Pedidos from './pages/Pedidos.jsx';
 import Actividades from './pages/Actividades.jsx';
 import Usuarios from './pages/Usuarios.jsx';
-import { useStore } from './store.jsx'
-import { DIAS, AREAS } from './data/mocks.js'
+import { useStore } from './store.jsx';
+import Espacios from './pages/Espacios'
+import Equipamiento from './pages/Equipamiento'
+import { listarEspacios } from './api/espacios'
+import { useListaPorSeccion } from './useListaPorSeccion'
 import Calendario from './pages/Calendario.jsx';
-import { validarSolicitud } from './logic/validaciones.js';
 
 function App() {
   const { state, dispatch } = useStore()
@@ -20,12 +22,6 @@ function App() {
 
   const [mensaje, setMensaje] = useState('')
   const [verificandoSesion, setVerificandoSesion] = useState(true)
-  const [actividadesDisponibles, setActividadesDisponibles] = useState([]);
-  const [cargandoActividades, setCargandoActividades] = useState(false);
-  const [errorActividades, setErrorActividades] = useState('');
-  const [reservasRegistradas, setReservasRegistradas] = useState([]);
-  const [cargandoReservas, setCargandoReservas] = useState(false);
-  const [errorReservas, setErrorReservas] = useState('');
   const [reservaEditando, setReservaEditando] = useState(null);
   const formularioReservaRef = useRef(null);
 
@@ -41,7 +37,7 @@ function App() {
       try {
         const usuario = await apiFetch('/auth/me/')
         dispatch({ type: 'login', sesion: usuario })
-      } catch (error) {
+      } catch {
         sessionStorage.removeItem('token')
         dispatch({ type: 'logout' })
       } finally {
@@ -53,68 +49,28 @@ function App() {
   }, [dispatch])
 
 
-  const espacios = state.espacios
-  const equipos = state.equipos
-  const actividades = state.actividades
-  const pedidos = state.pedidos
-  const esAdministrador = state.sesion?.rol?.nombre === 'ADMIN';
-
   const seccionActiva =
     location.pathname === '/'
       ? 'inicio'
       : location.pathname.replace('/', '')
 
+  const sesion = state.sesion
+  const esAdministrador = sesion?.rol?.nombre === 'ADMIN'
+  const puedeEditar = esAdministrador
   useEffect(() => {
-    if (seccionActiva === 'usuarios' && !esAdministrador) {
-      irASeccion('inicio');
+    if (!verificandoSesion && sesion && !esAdministrador && seccionActiva === 'usuarios') {
+      navigate('/')
     }
-  }, [seccionActiva, esAdministrador]);
+  }, [verificandoSesion, sesion, esAdministrador, seccionActiva, navigate])
 
-
-  useEffect(() => {
-    if (seccionActiva !== 'reservas' && seccionActiva !== 'inicio') return;
-
-    async function cargarActividades() {
-      setCargandoActividades(true);
-      setErrorActividades('');
-
-      try {
-        const respuesta = await listarActividades();
-
-        setActividadesDisponibles(
-          respuesta.results ?? respuesta
-        );
-      } catch (error) {
-        setErrorActividades(error.message);
-      } finally {
-        setCargandoActividades(false);
-      }
-    }
-
-    cargarActividades();
-  }, [seccionActiva]);
-
-  useEffect(() => {
-    if (seccionActiva !== 'reservas' && seccionActiva !== 'inicio') return;
-
-    const cargarReservas = async () => {
-      try {
-        setCargandoReservas(true);
-        setErrorReservas('');
-
-        const respuesta = await listarReservas();
-    
-        setReservasRegistradas(respuesta.results ?? respuesta);
-      } catch (error) {
-        setErrorReservas(error.message || 'No se pudieron cargar las reservas.');
-      } finally {
-        setCargandoReservas(false);
-      }
-    };
-
-    cargarReservas();
-  }, [seccionActiva]);
-
+  const vistaReservas = ['inicio', 'reservas', 'calendario'].includes(seccionActiva) ? seccionActiva : null
+  const vistaEspacios = ['inicio', 'calendario'].includes(seccionActiva) ? seccionActiva : null
+  const { datos: actividadesDisponibles, cargando: cargandoActividades, error: errorActividades } =
+    useListaPorSeccion(listarActividades, vistaReservas, sesion)
+  const { datos: reservasRegistradas, cargando: cargandoReservas, error: errorReservas, recargar: recargarReservas } =
+    useListaPorSeccion(listarReservas, vistaReservas, sesion)
+  const { datos: espacios, cargando: cargandoEspacios, error: errorEspacios } =
+    useListaPorSeccion(listarEspacios, vistaEspacios, sesion) 
 
   function irASeccion(seccion) {
     navigate(seccion === 'inicio' ? '/' : `/${seccion}`)
@@ -133,7 +89,6 @@ function App() {
   formulario.elements.namedItem('cod_reunion').value = reserva.cod_reunion || '';
 
   setMensaje('');
-  setErrorReservas('');
 
   formulario.scrollIntoView({
     behavior: 'smooth',
@@ -149,7 +104,6 @@ async function manejarEliminarReserva(reserva) {
   if (!confirmar) return;
 
   setMensaje('');
-  setErrorReservas('');
 
   try {
     await eliminarReserva(reserva.id_reserva);
@@ -161,10 +115,9 @@ async function manejarEliminarReserva(reserva) {
 
     setMensaje('Reserva eliminada correctamente.');
 
-    const respuesta = await listarReservas();
-    setReservasRegistradas(respuesta.results ?? respuesta);
+    recargarReservas();
   } catch (error) {
-    setErrorReservas(error.message);
+    setMensaje(error.message);
   }
 }
 
@@ -204,8 +157,7 @@ async function agregarPedido(event) {
       setMensaje('La reserva se registró correctamente.');
     }
 
-    const respuesta = await listarReservas();
-    setReservasRegistradas(respuesta.results ?? respuesta);
+    recargarReservas();
 
     formulario.reset();
     setReservaEditando(null);
@@ -221,14 +173,14 @@ async function agregarPedido(event) {
   ).length;
 
   const espaciosDisponibles = espacios.filter(
-    espacio => espacio.estado === 'Disponible'
+    espacio => espacio.estado === 'DISPONIBLE'
   ).length;
 
   if (verificandoSesion) {
     return <p>Verificando sesión...</p>
   }
 
-  if (!state.sesion) {
+  if (!sesion) {
     return (
       <Login
         onLogin={(usuario) => dispatch({ type: 'login', sesion: usuario })}
@@ -329,6 +281,19 @@ async function agregarPedido(event) {
           >
             ▤ <span>Recursos y equipos</span>
           </a>
+          
+          {esAdministrador && (
+            <a
+              className={`menu-item ${seccionActiva === 'usuarios' ? 'active' : ''}`}
+              href="/usuarios"
+              onClick={event => {
+                event.preventDefault()
+                irASeccion('usuarios')
+              }}
+            >
+              ▣ <span>Usuarios</span>
+            </a>
+          )}  
 
           <a
             className={`menu-item ${seccionActiva === 'calendario' ? 'active' : ''}`}
@@ -340,21 +305,6 @@ async function agregarPedido(event) {
           >
             ▦ <span>Calendario</span>
           </a>
-
-          {esAdministrador && (
-            <a
-              className={`menu-item ${seccionActiva === 'usuarios' ? 'active' : ''}`}
-              href="/usuarios"
-              onClick={event => {
-                event.preventDefault();
-                irASeccion('usuarios');
-              }}
-            >
-              <span>♙</span>
-              <span>Usuarios</span>
-            </a>
-          )}
-
         </nav>
 
         <div className="sidebar-bottom">
@@ -417,32 +367,35 @@ async function agregarPedido(event) {
               <div className="welcome-icon">▦</div>
             </section>
 
+            {(errorEspacios || errorActividades || errorReservas) && (
+              <p role="alert">No se pudieron cargar todos los indicadores. {errorEspacios || errorActividades || errorReservas}</p>
+            )}
             <section className="stats-grid">
               <article className="stat-card">
                 <div className="stat-icon blue">▣</div>
                 <span>Espacios registrados</span>
-                <strong>{espacios.length}</strong>
+                <strong>{cargandoEspacios || errorEspacios ? '—' : espacios.length}</strong>
                 <small>Espacios del sistema</small>
               </article>
 
               <article className="stat-card">
                 <div className="stat-icon green">✓</div>
                 <span>Espacios disponibles</span>
-                <strong>{espaciosDisponibles}</strong>
+                <strong>{cargandoEspacios || errorEspacios ? '—' : espaciosDisponibles}</strong>
                 <small>Actualmente disponibles</small>
               </article>
 
               <article className="stat-card">
                 <div className="stat-icon orange">◷</div>
                 <span>Actividades registradas</span>
-                <strong>{actividadesDisponibles.length}</strong>
+                <strong>{cargandoActividades || errorActividades ? '—' : actividadesDisponibles.length}</strong>
                 <small>Total de actividades</small>
               </article>
 
               <article className="stat-card">
                 <div className="stat-icon purple">▤</div>
                 <span>Reservas</span>
-                <strong>{pendientes}</strong>
+                <strong>{cargandoReservas || errorReservas ? '—' : pendientes}</strong>
                 <small>Reservas pendientes de confirmación</small>
               </article>
             </section>
@@ -727,10 +680,6 @@ async function agregarPedido(event) {
             <Actividades />
         )}
 
-        {seccionActiva === 'usuarios' && esAdministrador && (
-          <Usuarios />
-        )}
-
         {seccionActiva === 'pedidos' && (
           <section className="panel pedidos-panel">
             <div className="panel-heading">
@@ -744,95 +693,28 @@ async function agregarPedido(event) {
           </section>
         )}
 
-        {seccionActiva === 'espacios' && (
-          <section className="panel" id="espacios">
-            <div className="panel-heading">
-              <div>
-                <h3>Espacios registrados</h3>
-                <p>Consultá capacidad, características y estado.</p>
-              </div>
-            </div>
-
-            <div className="spaces-grid">
-              {espacios.map(espacio => (
-                <article className="space-card" key={espacio.id}>
-                  <div className="space-card-top">
-                    <span className="space-icon">⌂</span>
-                    <span className={`status ${espacio.estado === 'Disponible' ? 'available' : espacio.estado === 'Mantenimiento' ? 'maintenance' : ''}`}>
-                      {espacio.estado}
-                    </span>
-                  </div>
-
-                  <h4>{espacio.nombre}</h4>
-                  <p>{espacio.tipo}</p>
-
-                  <div className="space-details">
-                    <span>Capacidad: {espacio.cap} personas</span>
-                    <span>Piso: {espacio.piso}</span>
-                    {espacio.hasta && <span>Hasta: {espacio.hasta}</span>}
-                  </div>
-
-                  {espacio.car?.length > 0 && (
-                    <div className="space-details">
-                      <span>Características: {espacio.car.join(', ')}</span>
-                    </div>
-                  )}
-
-                  {espacio.motivo && (
-                    <p>{espacio.motivo}</p>
-                  )}
-                </article>
-              ))}
-            </div>
-          </section>
+        {seccionActiva === 'espacios' && <Espacios puedeEditar={puedeEditar} />}
+        {seccionActiva === 'recursos' && <Equipamiento puedeEditar={puedeEditar} />}
+        {seccionActiva === 'usuarios' && esAdministrador && (
+          <Usuarios />
         )}
-
-        {seccionActiva === 'recursos' && (
-          <section className="panel" id="recursos">
-            <div className="panel-heading">
-              <div>
-                <h3>Recursos y equipos</h3>
-                <p>Equipamiento registrado en el sistema.</p>
-              </div>
-            </div>
-
-            <div className="spaces-grid">
-              {equipos.map(equipo => (
-                <article className="space-card" key={equipo.id}>
-                  <div className="space-card-top">
-                    <span className="space-icon">📦</span>
-                    <span className={`status ${equipo.estado === 'Disponible' ? 'available' : equipo.estado === 'Mantenimiento' ? 'maintenance' : ''}`}>
-                      {equipo.estado}
-                    </span>
-                  </div>
-
-                  <h4>{equipo.n}</h4>
-                  <p>{equipo.cat}</p>
-
-                  <div className="space-details">
-                    <span>Cantidad: {equipo.cant}</span>
-                    <span>Ubicación: {equipo.ubic}</span>
-                    <span>{equipo.fijo ? 'Equipamiento fijo' : 'Equipamiento móvil'}</span>
-                    {equipo.critico && <span>Equipo crítico</span>}
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
-
         {seccionActiva === 'calendario' && (
-  <section className="panel" id="calendario">
-    <div className="panel-heading">
-      <div>
-        <h3>Calendario de actividades</h3>
-        <p>Consultá y gestioná las actividades por día y espacio.</p>
-      </div>
-    </div>
-
-    <Calendario />
-  </section>
-)}
+          <section className="panel" id="calendario">
+            <div className="panel-heading">
+              <div>
+                <h3>Calendario de actividades</h3>
+                <p>Consultá las reservas por fecha y espacio.</p>
+              </div>
+            </div>
+            <Calendario
+              reservas={reservasRegistradas}
+              espacios={espacios}
+              actividades={actividadesDisponibles}
+              cargando={cargandoReservas || cargandoEspacios || cargandoActividades}
+              error={errorReservas || errorEspacios || errorActividades}
+            />
+          </section>
+        )}
 
         <footer className="footer">
           SIGES · Sistema de gestión de espacios

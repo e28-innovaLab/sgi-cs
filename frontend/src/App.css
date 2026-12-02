@@ -50,6 +50,8 @@ button {
   flex-direction: column;
   padding: 28px 18px 20px;
   z-index: 10;
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .brand {

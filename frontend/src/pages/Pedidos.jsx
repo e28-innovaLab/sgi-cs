@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import Badge from '../components/badge.jsx';
+import Badge from '../components/Badge.jsx';
 import Aviso from '../components/aviso.jsx';
 import {
   listarReservas,
@@ -28,8 +28,7 @@ export default function Pedidos() {
       setErrorCarga('');
 
       try {
-        const respuesta = await listarReservas();
-        const reservas = respuesta.results ?? respuesta;
+        const reservas = await listarReservas();
 
         // En Pedidos solamente mostramos reservas pendientes.
         const reservasPendientes = reservas.filter(
@@ -101,8 +100,7 @@ export default function Pedidos() {
         try {
           await quitarAulaReserva(sel, aulaId);
 
-          const respuesta = await listarReservas();
-          const reservas = respuesta.results ?? respuesta;
+          const reservas = await listarReservas();
           
           const reservasPendientes = reservas.filter(
             reserva => reserva.estado === 'Pendiente'
@@ -134,8 +132,7 @@ export default function Pedidos() {
     try {
       await asignarAulasReserva(sel, aulasElegidas);
 
-      const respuesta = await listarReservas();
-      const reservas = respuesta.results ?? respuesta;
+      const reservas = await listarReservas();
 
       const reservasPendientes = reservas.filter(
         reserva => reserva.estado === 'Pendiente'
