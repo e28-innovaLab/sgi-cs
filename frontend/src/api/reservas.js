@@ -1,8 +1,8 @@
-import { apiFetch } from './client';
+import { apiFetch, apiListarTodos } from './client';
 
 // Obtener todas las reservas.
-export function listarReservas() {
-  return apiFetch('/reservas/');
+export function listarReservas(options) {
+  return apiListarTodos('/reservas/', options);
 }
 
 // Crear una nueva reserva.

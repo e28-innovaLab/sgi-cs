@@ -1,7 +1,7 @@
-import { apiFetch } from './client';
+import { apiFetch, apiListarTodos } from './client';
 
-export function listarActividades() {
-  return apiFetch('/actividades/');
+export function listarActividades(options) {
+  return apiListarTodos('/actividades/', options);
 }
 
 export function crearActividad(datos) {

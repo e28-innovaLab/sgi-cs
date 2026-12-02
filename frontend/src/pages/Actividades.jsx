@@ -41,8 +41,7 @@ export default function Actividades() {
     setError('');
 
     try {
-      const respuesta = await listarActividades();
-      setActividades(respuesta.results || []);
+      setActividades(await listarActividades());
     } catch (err) {
       setError(err.message);
     } finally {

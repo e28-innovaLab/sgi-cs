@@ -1,20 +1,20 @@
-
 import './calendario.css';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useStore } from '../store.jsx';
-import { DIAS, FERIADOS, HOY } from '../data/mocks.js';
-import { evaluar } from '../logic/disponibilidad.js';
-import { rango, seSuperpone } from '../logic/formato.js';
-import Badge from '../components/badge.jsx';
-import Button from '../components/button.jsx';
+import Badge from '../components/Badge.jsx';
+import Button from '../components/Button.jsx';
 import Aviso from '../components/aviso.jsx';
 import Icon from '../components/Icon.jsx';
 
-const TIPOS = ['Práctica', 'Charla', 'Taller', 'Capacitación'];
-const HORAS = Array.from({ length: 12 }, (_, i) => 8 + i);
-
-const hoyReal = new Date();
+const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+const ETIQUETAS_TIPO = {
+    CURSO: 'Curso', PRACTICA: 'Práctica', WORKSHOP: 'Workshop',
+    CAPACITACION: 'Capacitación', LABORATORIO: 'Laboratorio', OTRA: 'Otra'
+};
+const fechaLarga = new Intl.DateTimeFormat('es-AR', { dateStyle: 'full' });
+const horario = r => `${r.horario_inicio.slice(0, 5)} a ${r.horario_fin.slice(0, 5)} hs`;
+const nombresAulas = r => r.aulas.map(aula => aula.nombre).join(', ') || 'Sin aula asignada';
+const bloqueaAula = r => r.estado === 'Pendiente' || r.estado === 'Confirmada';
 
 function sumarDias(fecha, cantidad) {
     const nueva = new Date(fecha);
@@ -34,22 +34,6 @@ function lunesDe(fecha) {
     return sumarDias(fecha, -dia);
 }
 
-function fechaActividad(a) {
-    if (a.fecha) {
-        const partes = String(a.fecha).slice(0, 10).split('-');
-
-        if (partes.length === 3) {
-            return new Date(
-                +partes[0],
-                +partes[1] - 1,
-                +partes[2]
-            );
-        }
-    }
-
-    return sumarDias(lunesDe(hoyReal), Number(a.dia));
-}
-
 function esMismoDia(a, b) {
     return claveFecha(a) === claveFecha(b);
 }
@@ -65,135 +49,107 @@ function nombreMes(fecha) {
     }).format(fecha);
 }
 
-export default function Calendario() {
-    const { state } = useStore();
-    const nav = useNavigate();
+function siguienteHabil(fecha, paso) {
+    let dia = fecha;
+    while (!esDiaHabil(dia)) dia = sumarDias(dia, paso);
+    return dia;
+}
 
-    const [vista, setVista] = useState('mes');
-    const [dia, setDia] = useState(HOY);
-
-    const [fechaSeleccionada, setFechaSeleccionada] = useState(
-        sumarDias(lunesDe(hoyReal), HOY)
+function Bloque({ reserva, conflicto, compacto, abrir }) {
+    return (
+        <button type="button" className={'bloque' + (reserva.estado === 'Cancelada' ? ' cancelada' : '') +
+            (conflicto ? ' conflicto' : '')} onClick={() => abrir(reserva)}>
+            <strong>{horario(reserva)}</strong>
+            <span>{reserva.actividad_nombre}</span>
+            {!compacto && <span className="muted">{nombresAulas(reserva)}</span>}
+            <Badge tono={bloqueaAula(reserva) ? 'info' : 'neutro'}>{reserva.estado || 'Sin estado'}</Badge>
+            {conflicto && <Badge tono="err">Conflicto de horario</Badge>}
+        </button>
     );
+}
 
-    const [mesActual, setMesActual] = useState(
+function DetalleReserva({ reserva, cerrar }) {
+    const dialogo = useRef(null);
+    const nav = useNavigate();
+    useEffect(() => {
+        const elemento = dialogo.current;
+        elemento.showModal();
+        return () => elemento.close();
+    }, []);
+
+    return (
+        <dialog ref={dialogo} className="cal-detalle" aria-labelledby="reserva-titulo"
+            onCancel={e => { e.preventDefault(); cerrar(); }}>
+            <h3 id="reserva-titulo">{reserva.actividad_nombre}</h3>
+            <p>{fechaLarga.format(new Date(reserva.fecha_reserva + 'T12:00:00'))} · {horario(reserva)}</p>
+            <p>{nombresAulas(reserva)} · {reserva.estado || 'Sin estado'}</p>
+            {reserva.detalle && <p>{reserva.detalle}</p>}
+            {reserva.estado === 'Pendiente' && (
+                <Button onClick={() => nav('/pedidos', { state: { sel: reserva.id_reserva } })}>
+                    Ver en Pedidos
+                </Button>
+            )}
+            <Button variant="secundario" onClick={cerrar}>Cerrar</Button>
+        </dialog>
+    );
+}
+
+export default function Calendario({ reservas, espacios, actividades, cargando, error }) {
+    const [hoyReal] = useState(() => new Date());
+    const [vista, setVista] = useState('mes');
+    const [fechaSeleccionada, setFechaSeleccionada] = useState(() => siguienteHabil(hoyReal, 1));
+    const [mesActual, setMesActual] = useState(() =>
         new Date(hoyReal.getFullYear(), hoyReal.getMonth(), 1)
     );
+    const [detalle, setDetalle] = useState(null);
+    const [f, setF] = useState({ sp: '', tipo: '', estado: '' });
 
-    const [f, setF] = useState({
-        sp: '',
-        tipo: '',
-        estado: ''
-    });
+    const tiposPorActividad = useMemo(() =>
+        new Map(actividades.map(a => [a.id_actividad, a.tipo])), [actividades]);
+    const tipos = [...new Set(tiposPorActividad.values())].sort();
+    const estados = [...new Set(reservas.map(r => r.estado || 'Sin estado'))].sort();
+    const reservasPorFecha = useMemo(() => {
+        const grupos = new Map();
+        for (const reserva of reservas) {
+            if (!grupos.has(reserva.fecha_reserva)) grupos.set(reserva.fecha_reserva, []);
+            grupos.get(reserva.fecha_reserva).push(reserva);
+        }
+        for (const grupo of grupos.values()) {
+            grupo.sort((a, b) => a.horario_inicio.localeCompare(b.horario_inicio));
+        }
+        return grupos;
+    }, [reservas]);
 
-    const sp = id => state.espacios.find(s => s.id === id);
-
-    const acts = useMemo(() => state.actividades.filter(a =>
-        (!f.sp || a.sp === f.sp) &&
-        (!f.tipo || a.tipo === f.tipo) &&
-        (!f.estado || (
-            f.estado === 'Cancelada'
-                ? a.cancelada
-                : !a.cancelada
-        ))
-    ), [state.actividades, f]);
-
-    const enConflicto = a =>
-        !a.cancelada &&
-        state.actividades.some(b =>
-            b.id !== a.id &&
-            !b.cancelada &&
-            b.sp === a.sp &&
-            esMismoDia(fechaActividad(a), fechaActividad(b)) &&
-            seSuperpone(a, b)
-        );
-
-    const pedidosConflicto = state.pedidos.filter(p =>
-        p.estado === 'Por asignar' &&
-        state.espacios.every(s =>
-            evaluar(p, s, state).conflictos.length > 0
-        )
+    const enConflicto = r => bloqueaAula(r) && reservasPorFecha.get(r.fecha_reserva).some(otra =>
+        otra.id_reserva !== r.id_reserva && bloqueaAula(otra) &&
+        otra.horario_inicio < r.horario_fin && r.horario_inicio < otra.horario_fin &&
+        otra.aulas.some(a => r.aulas.some(b => a.id === b.id))
     );
 
     const hayFiltros = f.sp || f.tipo || f.estado;
-
-    const abrir = a =>
-        nav('/actividad/' + a.id, {
-            state: { from: '/calendario' }
-        });
-
     const seleccionarFecha = fecha => {
         setFechaSeleccionada(fecha);
-        setDia((fecha.getDay() + 6) % 7);
+        setMesActual(new Date(fecha.getFullYear(), fecha.getMonth(), 1));
         setVista('dia');
     };
 
     const moverMes = cantidad => {
-        setMesActual(actual =>
-            new Date(
-                actual.getFullYear(),
-                actual.getMonth() + cantidad,
-                1
-            )
-        );
+        const mes = new Date(mesActual.getFullYear(), mesActual.getMonth() + cantidad, 1);
+        setMesActual(mes);
+        setFechaSeleccionada(siguienteHabil(mes, 1));
     };
 
-    const moverDia = cantidad => {
-        const nueva = sumarDias(fechaSeleccionada, cantidad);
-
-        if (!esDiaHabil(nueva)) return;
-
-        setFechaSeleccionada(nueva);
-        setDia((nueva.getDay() + 6) % 7);
-    };
+    const moverDia = cantidad => seleccionarFecha(
+        siguienteHabil(sumarDias(fechaSeleccionada, cantidad), cantidad)
+    );
 
     const actividadesDelDia = fecha =>
-        acts
-            .filter(a => esMismoDia(fechaActividad(a), fecha))
-            .sort((a, b) => a.ini - b.ini);
-
-    const semanaActual = lunesDe(hoyReal);
-
-    const esFeriado = fecha =>
-        FERIADOS.includes(claveFecha(fecha));
-
-    const Bloque = ({ a, compacto }) => (
-        <button
-            className={
-                'bloque' +
-                (a.cancelada ? ' cancelada' : '') +
-                (enConflicto(a) ? ' conflicto' : '')
-            }
-            onClick={() => abrir(a)}
-        >
-            <strong>{rango(a.ini, a.fin)}</strong>
-            <span>{a.titulo}</span>
-
-            {!compacto && (
-                <>
-                    <span className="muted">
-                        {sp(a.sp)?.nombre}
-                    </span>
-
-                    {a.req?.length > 0 && (
-                        <span className="muted">
-                            Equipamiento: {a.req.map(r =>
-                                `${r.cant} ${r.n}`
-                            ).join(', ')}
-                        </span>
-                    )}
-                </>
-            )}
-
-            {enConflicto(a) ? (
-                <Badge tono="err">Conflicto de horario</Badge>
-            ) : (
-                <Badge tono={a.cancelada ? 'neutro' : 'info'}>
-                    {a.cancelada ? 'Cancelada' : 'Programada'}
-                </Badge>
-            )}
-        </button>
-    );
+        (reservasPorFecha.get(claveFecha(fecha)) || []).filter(r =>
+            (!f.sp || r.aulas.some(a => String(a.id) === f.sp)) &&
+            (!f.tipo || tiposPorActividad.get(r.actividad) === f.tipo) &&
+            (!f.estado || (r.estado || 'Sin estado') === f.estado)
+        );
+    const semanaActual = lunesDe(fechaSeleccionada);
 
     // Construcción del almanaque mensual de lunes a viernes.
     const primerDia = new Date(
@@ -235,8 +191,26 @@ export default function Calendario() {
         celdasMes.push(null);
     }
 
-    const actividadesFechaSeleccionada =
-        actividadesDelDia(fechaSeleccionada);
+    const reservasDelDia = actividadesDelDia(fechaSeleccionada);
+    const columnasDia = espacios.filter(a => !f.sp || String(a.id_aula) === f.sp);
+    if (reservasDelDia.some(r => !r.aulas.length)) {
+        columnasDia.push({ id_aula: null, nombre: 'Sin aula asignada' });
+    }
+    const horasInicio = reservasDelDia.map(r => Number(r.horario_inicio.slice(0, 2)));
+    const horasFin = reservasDelDia.map(r => {
+        const [hora, minuto, segundo] = r.horario_fin.split(':').map(Number);
+        return hora + (minuto || segundo ? 1 : 0);
+    });
+    const desdeHora = Math.min(8, ...horasInicio);
+    const hastaHora = Math.max(20, ...horasFin);
+    const horas = Array.from({ length: hastaHora - desdeHora }, (_, i) => i + desdeHora);
+    const fechasVisibles = vista === 'mes' ? celdasMes.filter(Boolean)
+        : vista === 'semana' ? DIAS.map((_, i) => sumarDias(semanaActual, i)) : [fechaSeleccionada];
+    const reservasVisibles = fechasVisibles.flatMap(actividadesDelDia);
+    const pendientesSinAula = reservasVisibles.filter(r => r.estado === 'Pendiente' && !r.aulas.length);
+
+    if (cargando) return <p role="status">Cargando calendario…</p>;
+    if (error) return <Aviso tono="error" titulo="No se pudo cargar el calendario">{error}</Aviso>;
 
     return (
         <div className="calendario-vista">
@@ -269,25 +243,18 @@ export default function Calendario() {
                         <button
                             className="btn-icon"
                             aria-label="Día anterior"
-                            disabled={dia === 0}
                             onClick={() => moverDia(-1)}
                         >
                             <Icon name="chevron_left" />
                         </button>
 
                         <strong>
-                            {new Intl.DateTimeFormat('es-AR', {
-                                weekday: 'long',
-                                day: 'numeric',
-                                month: 'long',
-                                year: 'numeric'
-                            }).format(fechaSeleccionada)}
+                            {fechaLarga.format(fechaSeleccionada)}
                         </strong>
 
                         <button
                             className="btn-icon"
                             aria-label="Día siguiente"
-                            disabled={dia === 4}
                             onClick={() => moverDia(1)}
                         >
                             <Icon name="chevron_right" />
@@ -325,8 +292,8 @@ export default function Calendario() {
                     onChange={e => setF({ ...f, sp: e.target.value })}
                 >
                     <option value="">Todos los espacios</option>
-                    {state.espacios.map(s => (
-                        <option key={s.id} value={s.id}>
+                    {espacios.map(s => (
+                        <option key={s.id_aula} value={s.id_aula}>
                             {s.nombre}
                         </option>
                     ))}
@@ -338,8 +305,8 @@ export default function Calendario() {
                     onChange={e => setF({ ...f, tipo: e.target.value })}
                 >
                     <option value="">Todas las actividades</option>
-                    {TIPOS.map(t => (
-                        <option key={t}>{t}</option>
+                    {tipos.map(t => (
+                        <option key={t} value={t}>{ETIQUETAS_TIPO[t] || t}</option>
                     ))}
                 </select>
 
@@ -349,8 +316,7 @@ export default function Calendario() {
                     onChange={e => setF({ ...f, estado: e.target.value })}
                 >
                     <option value="">Todos los estados</option>
-                    <option>Programada</option>
-                    <option>Cancelada</option>
+                    {estados.map(estado => <option key={estado}>{estado}</option>)}
                 </select>
 
                 {hayFiltros && (
@@ -369,43 +335,15 @@ export default function Calendario() {
 
             {/* LEYENDA */}
             <div className="leyenda" aria-label="Leyenda">
-                <Badge tono="info">Programada</Badge>
                 <Badge tono="err">Conflicto de horario</Badge>
-                <Badge tono="neutro">Cancelada</Badge>
-                <span className="ley-feriado">
-                    Feriado: sin reservas
-                </span>
                 <span className="ley-mant">
                     Espacio en mantenimiento
                 </span>
             </div>
 
-            {/* PEDIDOS SIN ESPACIO DISPONIBLE */}
-            {pedidosConflicto.length > 0 && (
-                <Aviso
-                    tono="error"
-                    titulo={
-                        pedidosConflicto.length === 1
-                            ? '1 pedido sin espacio disponible'
-                            : pedidosConflicto.length + ' pedidos sin espacio disponible'
-                    }
-                    accion={
-                        <Button
-                            size="sm"
-                            variant="secundario"
-                            onClick={() =>
-                                nav('/pedidos', {
-                                    state: {
-                                        sel: pedidosConflicto[0].id
-                                    }
-                                })
-                            }
-                        >
-                            Resolver en Pedidos
-                        </Button>
-                    }
-                >
-                    {pedidosConflicto.map(p => p.titulo).join(' · ')}
+            {pendientesSinAula.length > 0 && (
+                <Aviso tono="info" titulo="Reservas pendientes de asignación">
+                    {pendientesSinAula.length} sin aula asignada en el período visible.
                 </Aviso>
             )}
 
@@ -414,22 +352,13 @@ export default function Calendario() {
                 <section className="semana">
                     {DIAS.map((d, i) => {
                         const fechaDia = sumarDias(semanaActual, i);
-                        const feriado = esFeriado(fechaDia);
-
-                        const actividades = acts
-                            .filter(a =>
-                                a.fecha
-                                    ? esMismoDia(fechaActividad(a), fechaDia)
-                                    : Number(a.dia) === i
-                            )
-                            .sort((a, b) => a.ini - b.ini);
+                        const reservasFecha = actividadesDelDia(fechaDia);
 
                         return (
                             <div
                                 key={d}
                                 className={
                                     'dia' +
-                                    (feriado ? ' feriado' : '') +
                                     (esMismoDia(fechaDia, hoyReal) ? ' hoy' : '')
                                 }
                             >
@@ -444,19 +373,11 @@ export default function Calendario() {
                                     {esMismoDia(fechaDia, hoyReal) && (
                                         <Badge tono="info">Hoy</Badge>
                                     )}
-
-                                    {feriado && (
-                                        <Badge tono="err">Feriado</Badge>
-                                    )}
                                 </button>
 
-                                {feriado ? (
-                                    <p className="muted">Sin reservas.</p>
-                                ) : (
-                                    actividades.map(a => (
-                                        <Bloque key={a.id} a={a} />
-                                    ))
-                                )}
+                                {reservasFecha.map(r => (
+                                    <Bloque key={r.id_reserva} reserva={r} conflicto={enConflicto(r)} abrir={setDetalle} />
+                                ))}
                             </div>
                         );
                     })}
@@ -464,87 +385,35 @@ export default function Calendario() {
             )}
 
             {/* VISTA DIARIA */}
-            {vista === 'dia' && (
-                esFeriado(fechaSeleccionada) ? (
-                    <Aviso
-                        tono="error"
-                        titulo="Este día es feriado"
-                    >
-                        No se reservan espacios ese día.
-                    </Aviso>
-                ) : (
-                    <section
-                        className="card dia-grilla"
-                        style={{
-                            gridTemplateColumns:
-                                '64px repeat(' +
-                                (f.sp ? 1 : state.espacios.length) +
-                                ', minmax(140px,1fr))'
-                        }}
-                    >
-                        <span />
-
-                        {state.espacios
-                            .filter(s => !f.sp || s.id === f.sp)
-                            .map(s => (
-                                <strong
-                                    key={s.id}
-                                    className={
-                                        'dg-esp' +
-                                        (s.estado === 'Mantenimiento' ? ' mant' : '')
-                                    }
-                                >
-                                    {s.nombre}
-
-                                    {s.estado === 'Mantenimiento' && (
-                                        <Badge tono="warn">
-                                            Mantenimiento
-                                        </Badge>
-                                    )}
-                                </strong>
+            {vista === 'dia' && columnasDia.length > 0 && (
+                <section className="card dia-grilla" style={{
+                    gridTemplateColumns: `64px repeat(${columnasDia.length}, minmax(140px,1fr))`
+                }}>
+                    <span />
+                    {columnasDia.map(s => (
+                        <strong key={s.id_aula ?? 'sin-aula'} className="dg-esp">
+                            {s.nombre}
+                            {s.estado === 'MANTENIMIENTO' && <Badge tono="warn">Mantenimiento</Badge>}
+                            {s.estado === 'FUERA_SERVICIO' && <Badge tono="warn">Fuera de servicio</Badge>}
+                        </strong>
+                    ))}
+                    {horas.map(h => (
+                        <div key={h} className="dg-fila" style={{ display: 'contents' }}>
+                            <span className="dg-hora">{h}:00</span>
+                            {columnasDia.map(s => (
+                                <div key={s.id_aula ?? 'sin-aula'} className={'dg-celda' +
+                                    (s.estado === 'MANTENIMIENTO' ? ' mant' : '')}>
+                                    {reservasDelDia.filter(r =>
+                                        Number(r.horario_inicio.slice(0, 2)) === h &&
+                                        (s.id_aula === null ? !r.aulas.length : r.aulas.some(a => a.id === s.id_aula))
+                                    ).map(r => (
+                                        <Bloque key={r.id_reserva} reserva={r} compacto conflicto={enConflicto(r)} abrir={setDetalle} />
+                                    ))}
+                                </div>
                             ))}
-
-                        {HORAS.map(h => (
-                            <div
-                                key={h}
-                                className="dg-fila"
-                                style={{ display: 'contents' }}
-                            >
-                                <span className="dg-hora">{h}:00</span>
-
-                                {state.espacios
-                                    .filter(s => !f.sp || s.id === f.sp)
-                                    .map(s => {
-                                        const a = actividadesFechaSeleccionada.find(
-                                            x => x.sp === s.id && x.ini === h
-                                        );
-
-                                        const ocupado = actividadesFechaSeleccionada.some(
-                                            x => x.sp === s.id &&
-                                                x.ini < h &&
-                                                x.fin > h
-                                        );
-
-                                        return (
-                                            <div
-                                                key={s.id}
-                                                className={
-                                                    'dg-celda' +
-                                                    (s.estado === 'Mantenimiento' ? ' mant' : '')
-                                                }
-                                            >
-                                                {a && (
-                                                    <Bloque a={a} compacto />
-                                                )}
-
-                                                {!a && ocupado && null}
-                                            </div>
-                                        );
-                                    })}
-                            </div>
-                        ))}
-                    </section>
-                )
+                        </div>
+                    ))}
+                </section>
             )}
 
             {/* VISTA MENSUAL */}
@@ -567,7 +436,6 @@ export default function Calendario() {
                         }
 
                         const delDia = actividadesDelDia(fecha);
-                        const feriado = esFeriado(fecha);
                         const esHoy = esMismoDia(fecha, hoyReal);
                         const seleccionada = esMismoDia(
                             fecha,
@@ -575,43 +443,30 @@ export default function Calendario() {
                         );
 
                         return (
-                            <button
+                            <div
                                 key={claveFecha(fecha)}
                                 className={
                                     'mes-dia' +
-                                    (feriado ? ' feriado' : '') +
                                     (esHoy ? ' hoy' : '') +
                                     (seleccionada ? ' seleccionado' : '')
                                 }
-                                onClick={() => seleccionarFecha(fecha)}
                             >
-                                <span className="mes-num">
+                                <button type="button" className="mes-num" aria-label={fechaLarga.format(fecha)}
+                                    onClick={() => seleccionarFecha(fecha)}>
                                     {fecha.getDate()}
-                                </span>
+                                </button>
 
                                 {esHoy && (
                                     <Badge tono="info">Hoy</Badge>
                                 )}
 
-                                {feriado && (
-                                    <Badge tono="err">Feriado</Badge>
-                                )}
-
-                                {delDia.slice(0, 3).map(a => (
-                                    <span
-                                        key={a.id}
-                                        className={
-                                            'mes-act' +
-                                            (enConflicto(a) ? ' conflicto' : '') +
-                                            (a.cancelada ? ' cancelada' : '')
-                                        }
-                                        onClick={e => {
-                                            e.stopPropagation();
-                                            abrir(a);
-                                        }}
-                                    >
-                                        {a.ini}:00 {a.titulo}
-                                    </span>
+                                {delDia.slice(0, 3).map(r => (
+                                    <button type="button" key={r.id_reserva}
+                                        className={'mes-act' + (enConflicto(r) ? ' conflicto' : '') +
+                                            (r.estado === 'Cancelada' ? ' cancelada' : '')}
+                                        onClick={() => setDetalle(r)}>
+                                        {r.horario_inicio.slice(0, 5)} {r.actividad_nombre}
+                                    </button>
                                 ))}
 
                                 {delDia.length > 3 && (
@@ -619,21 +474,19 @@ export default function Calendario() {
                                         +{delDia.length - 3} más
                                     </span>
                                 )}
-                            </button>
+                            </div>
                         );
                     })}
                 </section>
             )}
 
             {/* AVISO CUANDO NO HAY ACTIVIDADES */}
-            {!acts.length && (
-                <Aviso
-                    tono="info"
-                    titulo="No hay actividades para estos filtros"
-                >
-                    Probá con otro espacio, tipo o estado.
+            {!reservasVisibles.length && (
+                <Aviso tono="info" titulo="No hay reservas en este período">
+                    {hayFiltros && 'Probá con otro espacio, tipo o estado.'}
                 </Aviso>
             )}
+            {detalle && <DetalleReserva reserva={detalle} cerrar={() => setDetalle(null)} />}
         </div>
     );
 }
