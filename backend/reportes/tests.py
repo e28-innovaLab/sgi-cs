@@ -32,6 +32,8 @@ class ReportesTests(APITestCase):
             rol=Rol.objects.get(nombre=Rol.COORDINACION),
         )
         cls.fecha = timezone.localdate() + timedelta(days=10)
+        while cls.fecha.weekday() >= 5:
+            cls.fecha += timedelta(days=1)
         cls.estados = {s: EstadoReserva.objects.get_or_create(estado=s)[0] for s in EstadoReserva.Estados.values}
         cls.actividad = Actividad.objects.create(
             nombre='Práctica', tipo=Actividad.Tipo.PRACTICA, responsable=cls.usuario,

@@ -1,6 +1,7 @@
 import { apiFetch } from './api/client'
 import { listarActividades } from './api/actividades';
-import { crearReserva, listarReservas, actualizarReserva, eliminarReserva, } from './api/reservas';
+import { crearReserva, listarReservas, actualizarReserva, eliminarReserva,
+  confirmarReserva, rechazarReserva, cancelarReserva, finalizarReserva, actualizarEstadosReservas } from './api/reservas';
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import './App.css'
@@ -8,6 +9,12 @@ import Login from './components/Login'
 import Pedidos from './pages/Pedidos.jsx';
 import Actividades from './pages/Actividades.jsx';
 import Usuarios from './pages/Usuarios.jsx';
+import Participantes from './pages/Participantes.jsx';
+import AsociarParticipantes from './pages/AsociarParticipantes.jsx';
+import Categorias from './pages/Categorias.jsx';
+import EstadosReserva from './pages/EstadosReserva.jsx';
+import UsuariosPorReserva from './pages/UsuariosPorReserva.jsx';
+import Reservas from './pages/Reservas.jsx';
 import { useStore } from './store.jsx';
 import Espacios from './pages/Espacios'
 import Equipamiento from './pages/Equipamiento'
@@ -70,7 +77,7 @@ function App() {
   const { datos: reservasRegistradas, cargando: cargandoReservas, error: errorReservas, recargar: recargarReservas } =
     useListaPorSeccion(listarReservas, vistaReservas, sesion)
   const { datos: espacios, cargando: cargandoEspacios, error: errorEspacios } =
-    useListaPorSeccion(listarEspacios, vistaEspacios, sesion) 
+    useListaPorSeccion(listarEspacios, vistaEspacios, sesion)
 
   function irASeccion(seccion) {
     navigate(seccion === 'inicio' ? '/' : `/${seccion}`)
@@ -121,6 +128,73 @@ async function manejarEliminarReserva(reserva) {
   }
 }
 
+async function manejarCambioEstadoReserva(reserva, accion) {
+  const acciones = {
+    confirmar: {
+      ejecutar: confirmarReserva,
+      confirmacion: '¿Estás seguro de que querés confirmar esta reserva?',
+      exito: 'Reserva confirmada correctamente.',
+    },
+    rechazar: {
+      ejecutar: rechazarReserva,
+      confirmacion: '¿Estás seguro de que querés rechazar esta reserva?',
+      exito: 'Reserva rechazada correctamente.',
+    },
+    cancelar: {
+      ejecutar: cancelarReserva,
+      confirmacion: '¿Estás seguro de que querés cancelar esta reserva?',
+      exito: 'Reserva cancelada correctamente.',
+    },
+    finalizar: {
+      ejecutar: finalizarReserva,
+      confirmacion: '¿Estás seguro de que querés finalizar esta reserva?',
+      exito: 'Reserva finalizada correctamente.',
+    },
+  };
+
+  const configuracion = acciones[accion];
+
+  if (!configuracion) return;
+
+  const confirmar = window.confirm(configuracion.confirmacion);
+
+  if (!confirmar) return;
+
+  setMensaje('');
+
+  try {
+    await configuracion.ejecutar(reserva.id_reserva);
+    setMensaje(configuracion.exito);
+    recargarReservas();
+  } catch (error) {
+    setMensaje(`No se pudo cambiar el estado: ${error.message}`);
+  }
+}
+
+
+async function manejarActualizarEstados() {
+  const confirmar = window.confirm(
+    '¿Querés actualizar los estados de todas las reservas vencidas?'
+  );
+
+  if (!confirmar) return;
+
+  setMensaje('');
+
+  try {
+    const resultado = await actualizarEstadosReservas();
+
+    setMensaje(
+      `Actualización completada: ${resultado.canceladas} reservas canceladas y ${resultado.finalizadas} reservas finalizadas.`
+    );
+
+    recargarReservas();
+  } catch (error) {
+    setMensaje(`No se pudieron actualizar los estados: ${error.message}`);
+  }
+}
+
+
 async function agregarPedido(event) {
   event.preventDefault();
 
@@ -167,7 +241,7 @@ async function agregarPedido(event) {
 }
 
 
-    
+
   const pendientes = reservasRegistradas.filter(
     reserva => reserva.estado === 'Pendiente'
   ).length;
@@ -281,7 +355,29 @@ async function agregarPedido(event) {
           >
             ▤ <span>Recursos y equipos</span>
           </a>
-          
+
+          <a
+            className={`menu-item ${seccionActiva === 'categorias' ? 'active' : ''}`}
+            href="/categorias"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('categorias')
+            }}
+          >
+            ▦ <span>Categorías</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'estados-reserva' ? 'active' : ''}`}
+            href="/estados-reserva"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('estados-reserva')
+            }}
+          >
+            ▣ <span>Estados de reserva</span>
+          </a>
+
           {esAdministrador && (
             <a
               className={`menu-item ${seccionActiva === 'usuarios' ? 'active' : ''}`}
@@ -293,7 +389,42 @@ async function agregarPedido(event) {
             >
               ▣ <span>Usuarios</span>
             </a>
-          )}  
+          )}
+
+          {esAdministrador && (
+            <a
+              className={`menu-item ${seccionActiva === 'usuarios' ? 'active' : ''}`}
+              href="/usuarios-reserva"
+              onClick={event => {
+                event.preventDefault()
+                irASeccion('usuarios-reserva')
+              }}
+            >
+              ▣ <span>Usuarios por reserva</span>
+            </a>
+          )}
+
+          <a
+            className={`menu-item ${seccionActiva === 'participantes' ? 'active' : ''}`}
+            href="/participantes"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('participantes')
+            }}
+          >
+            ▣ <span>Participantes</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'asociar-participantes' ? 'active' : ''}`}
+            href="/asociar-participantes"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('asociar-participantes')
+            }}
+          >
+          ▣ <span>Asociar participantes</span>
+          </a>
 
           <a
             className={`menu-item ${seccionActiva === 'calendario' ? 'active' : ''}`}
@@ -308,7 +439,7 @@ async function agregarPedido(event) {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="user-avatar">VH</div>
+          <div className="user-avatar">E28</div>
           <div className="user-info">
             <strong>Usuario SIGES</strong>
             <span>Panel de gestión</span>
@@ -347,7 +478,7 @@ async function agregarPedido(event) {
               <span className="status-dot" />
               Sistema operativo
             </span>
-            <div className="top-avatar">VH</div>
+            <div className="top-avatar">E28</div>
           </div>
         </header>
 
@@ -400,7 +531,7 @@ async function agregarPedido(event) {
               </article>
             </section>
 
-           
+
             <section className="panel reservation-panel">
               <div className="panel-heading">
                 <div>
@@ -453,227 +584,28 @@ async function agregarPedido(event) {
             </div>
           </section>
         )}
+
         {seccionActiva === 'reservas' && (
-          <>
-            <section className="panel form-panel">
-              
-              <div className="panel-heading">
-                <div>
-                  <h3>
-                    {reservaEditando !== null
-                      ? 'Editar reserva'
-                      : 'Nueva solicitud de espacio'}
-                  </h3>
-
-                  <p>
-                    {reservaEditando !== null
-                    ? 'Modificá los datos de la reserva seleccionada.'
-                    : 'Completá los datos para registrar un pedido.'}
-                  </p>
-                </div>
-              </div>
-
-              <form
-                ref={formularioReservaRef}
-                className="resource-form reservation-form"
-                onSubmit={agregarPedido}
-              >
-                <div className="form-group">
-                  <label htmlFor="reserva-actividad">Actividad</label>
-
-                  <select
-                    id="reserva-actividad"
-                    name="actividad"
-                    required
-                    disabled={cargandoActividades || actividadesDisponibles.length === 0}
-                  >
-                  <option value="">
-                    {cargandoActividades
-                      ? 'Cargando actividades...'
-                      : 'Seleccioná una actividad'}
-                  </option>
-
-                  {actividadesDisponibles.map(actividad => (
-                    <option key={actividad.id_actividad} value={actividad.id_actividad}>
-                      {actividad.nombre}
-                    </option>
-                  ))}
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="reserva-fecha">Fecha de reserva</label>
-                  <input
-                    id="reserva-fecha"
-                    name="fecha"
-                    type="date"
-                    min={new Date().toLocaleDateString('en-CA')}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="reserva-inicio">Hora de inicio</label>
-                  <select id="reserva-inicio" name="ini" required>
-                    <option value="">Seleccioná una hora</option>
-                    {Array.from({ length: 13 }, (_, i) => i + 8).map(hora => (
-                      <option key={hora} value={`${String(hora).padStart(2, '0')}:00`}>
-                        {String(hora).padStart(2, '0')}:00
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="reserva-fin">Hora de finalización</label>
-                  <select id="reserva-fin" name="fin" required>
-                    <option value="">Seleccioná una hora</option>
-                    {Array.from({ length: 13 }, (_, i) => i + 8).map(hora => (
-                      <option key={hora} value={`${String(hora).padStart(2, '0')}:00`}>
-                      {String(hora).padStart(2, '0')}:00
-                    </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="reserva-detalle">Detalle</label>
-                  <textarea
-                    id="reserva-detalle"
-                    name="detalle"
-                    placeholder="Descripción adicional de la reserva"
-                    rows="3"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="reserva-codigo">Código de reunión</label>
-                  <input
-                    id="reserva-codigo"
-                    name="cod_reunion"
-                    type="text"
-                    placeholder="Opcional"
-                  />
-                </div>
-
-                <div className="resource-form-actions">
-                  <button type="submit">
-                    {reservaEditando !== null ? 'Guardar cambios' : 'Registrar pedido'}
-                  </button>
-
-                  {reservaEditando !== null && (
-                    <button
-                    type="button"
-                    onClick={() => {
-                      formularioReservaRef.current.reset();
-                      setReservaEditando(null);
-                      setMensaje('');
-                    }}
-                  >
-                    Cancelar edición
-                  </button>
-                )}
-              </div>
-              </form>
-
-              {mensaje && (
-                <p className="reservation-message" role="status">
-                  {mensaje}
-                </p>
-              )}
-
-              {errorActividades && (
-                <p className="reservation-message" role="alert">
-                  Error al cargar actividades: {errorActividades}
-                </p>
-              )}
-            </section>
-
-            <section className="panel">
-              <div className="panel-heading">
-                <div>
-                  <h3>Solicitudes registradas</h3>
-                  <p>
-                    {cargandoReservas
-                      ? 'Cargando reservas...'
-                      : errorReservas
-                        ? 'No se pudo obtener el total de reservas'
-                        : `${reservasRegistradas.length} reservas en el sistema`}
-                  </p>
-                </div>
-              </div>
-
-              <div className="pedidos-table-wrapper">
-                <table className="pedidos-table">
-                  <thead>
-                    <tr>
-                      <th>Actividad</th>
-                      <th>Fecha</th>
-                      <th>Horario</th>
-                      <th>Estado</th>
-                      <th>Acciones</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {cargandoReservas ? (
-                      <tr>
-                        <td colSpan="5">Cargando reservas...</td>
-                      </tr>
-                    ) : errorReservas ? (
-                      <tr>
-                        <td colSpan="5">{errorReservas}</td>
-                      </tr>
-                    ) : reservasRegistradas.length === 0 ? (
-                      <tr>
-                        <td colSpan="5">No hay reservas registradas.</td>
-                      </tr>
-                    ) : (
-                      reservasRegistradas.map(reserva => (
-                        <tr key={reserva.id_reserva}>
-                          <td>
-                            <strong>{reserva.actividad_nombre}</strong>
-                          </td>
-
-                          <td>
-                            {reserva.fecha_reserva
-                              ? new Date(reserva.fecha_reserva + 'T12:00:00').toLocaleDateString('es-AR')
-                              : '-'}
-                          </td>
-
-                          <td>
-                            {reserva.horario_inicio} - {reserva.horario_fin}
-                          </td>
-
-                          <td>{reserva.estado}</td>
-
-                          <td>
-                            <div className="activity-card-actions">
-                              <button
-                                type="button"
-                                className="activity-edit-button"
-                                onClick={() => iniciarEdicionReserva(reserva)}
-                              >
-                                Editar
-                              </button>
-
-                              <button
-                                type="button"
-                                className="activity-delete-button"
-                                onClick={() => manejarEliminarReserva(reserva)}
-                              >
-                                Eliminar
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </>
+          <Reservas
+            rolUsuario={sesion?.rol?.nombre}
+            actividadesDisponibles={actividadesDisponibles}
+            cargandoActividades={cargandoActividades}
+            errorActividades={errorActividades}
+            reservasRegistradas={reservasRegistradas}
+            cargandoReservas={cargandoReservas}
+            errorReservas={errorReservas}
+            reservaEditando={reservaEditando}
+            formularioReservaRef={formularioReservaRef}
+            mensaje={mensaje}
+            setMensaje={setMensaje}
+            iniciarEdicionReserva={iniciarEdicionReserva}
+            manejarEliminarReserva={manejarEliminarReserva}
+            manejarCambioEstadoReserva={manejarCambioEstadoReserva}
+            manejarActualizarEstados={manejarActualizarEstados}
+            agregarPedido={agregarPedido}
+            setReservaEditando={setReservaEditando}
+            recargarReservas={recargarReservas}
+          />
         )}
 
         {seccionActiva === 'actividades' && (
@@ -695,8 +627,21 @@ async function agregarPedido(event) {
 
         {seccionActiva === 'espacios' && <Espacios puedeEditar={puedeEditar} />}
         {seccionActiva === 'recursos' && <Equipamiento puedeEditar={puedeEditar} />}
+        {seccionActiva === 'categorias' && (
+          <Categorias puedeEditar={puedeEditar} />
+        )}
+        {seccionActiva === 'estados-reserva' && <EstadosReserva />}
         {seccionActiva === 'usuarios' && esAdministrador && (
           <Usuarios />
+        )}
+        {seccionActiva === 'usuarios-reserva' && esAdministrador && (
+          <UsuariosPorReserva />
+        )}
+        {seccionActiva === 'participantes' && (
+          <Participantes />
+        )}
+        {seccionActiva === 'asociar-participantes' && (
+          <AsociarParticipantes />
         )}
         {seccionActiva === 'calendario' && (
           <section className="panel" id="calendario">

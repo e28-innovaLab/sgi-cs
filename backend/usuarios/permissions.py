@@ -195,12 +195,17 @@ class PermisoReserva(BasePermission):
         if not usuario.is_authenticated or not usuario.is_active:
             return False
 
-        # Permitir que ADMIN y SOLICITANTE accedan a estas acciones.
-        # La validación de que sea dueño de la reserva se hace en la vista.
+        # Finalizar y actualizar estados de reservas: solamente ADMIN.
+        if view.action in ("finalizar", "actualizar_estados"):
+            return es_administrador(usuario)
+
+        # Acciones permitidas para ADMIN y SOLICITANTE.
+        # La validación de propiedad se realiza en la vista y en el servicio.
         if view.action in (
             "solicitar_equipamiento",
             "eliminar_solicitud_equipamiento",
             "quitar_aula",
+            "cancelar",
         ):
             return (
                 es_administrador(usuario)

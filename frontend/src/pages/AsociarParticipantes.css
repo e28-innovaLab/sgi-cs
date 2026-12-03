@@ -1,0 +1,272 @@
+/* ==========================================
+   ASOCIAR PARTICIPANTES
+   ========================================== */
+
+.asociar-panel {
+  margin-bottom: 22px;
+  padding: 25px;
+}
+
+.asociar-total {
+  padding: 8px 13px;
+  border-radius: 20px;
+  background: #e5f5f3;
+  color: #236d68;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Distribución de lista y detalle */
+.asociar-layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.75fr) minmax(0, 1.7fr);
+  align-items: start;
+  gap: 20px;
+  width: 100%;
+}
+
+.asociar-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e5ebf2;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(20, 43, 74, 0.04);
+}
+
+/* Lista de reservas */
+.asociar-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.asociar-reserva {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #e8edf4;
+  border-radius: 9px;
+  background: #fff;
+  color: #30425a;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.asociar-reserva:hover {
+  background: #f7fafc;
+  border-color: #b8d8d3;
+}
+
+.asociar-reserva.activa {
+  border-color: #8bcac2;
+  background: #edf8f6;
+}
+
+.asociar-reserva-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.asociar-reserva strong {
+  color: #263b55;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.asociar-muted {
+  color: #8996a8;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* Detalle de reserva */
+.asociar-detalle {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.asociar-detalle h2 {
+  margin: 0;
+  color: #142b4a;
+  font-family: 'Manrope', sans-serif;
+  font-size: 20px;
+}
+
+.asociar-detalle h3 {
+  margin: 12px 0 2px;
+  color: #243650;
+  font-family: 'Manrope', sans-serif;
+  font-size: 14px;
+}
+
+/* Tablas */
+.asociar-tabla-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.asociar-tabla {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.asociar-tabla th {
+  padding: 12px 14px;
+  background: #f7f9fc;
+  color: #8492a5;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.asociar-tabla td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #edf1f5;
+  color: #526176;
+  font-size: 12px;
+}
+
+.asociar-tabla tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Búsqueda */
+.asociar-busqueda {
+  width: 100%;
+  max-width: 360px;
+  padding: 10px 12px;
+  border: 1px solid #dce4ed;
+  border-radius: 7px;
+  color: #30425a;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.asociar-busqueda:focus {
+  outline: none;
+  border-color: #68bdb2;
+  box-shadow: 0 0 0 3px rgba(104, 189, 178, 0.12);
+}
+
+/* Opciones de participantes */
+.asociar-opcion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #e4eaf1;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.asociar-opcion.seleccionada {
+  border-color: #68bdb2;
+  background: #f3faf9;
+}
+
+.asociar-opcion input {
+  accent-color: #236d68;
+}
+
+.asociar-opcion-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.asociar-opcion-info strong {
+  color: #263b55;
+  font-size: 12px;
+}
+
+/* Estados y avisos */
+.asociar-aviso {
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #edf5f8;
+  color: #315c78;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.asociar-error {
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #fff0f0;
+  color: #b54752;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* Estados de asistencia */
+.asociar-asistencia {
+  padding: 6px 9px;
+  border: 1px solid #dce4ed;
+  border-radius: 6px;
+  background: #fff;
+  color: #526176;
+  font-size: 11px;
+}
+
+/* Estado vacío */
+.asociar-vacio {
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 25px;
+  text-align: center;
+  border: 1px dashed #d7e0eb;
+  border-radius: 9px;
+  background: #fafbfd;
+}
+
+.asociar-vacio strong {
+  color: #34445a;
+  font-size: 12px;
+}
+
+.asociar-vacio p {
+  margin: 7px 0 0;
+  color: #8996a8;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* Adaptación a pantallas pequeñas */
+@media (max-width: 850px) {
+  .asociar-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .asociar-panel {
+    padding: 17px;
+  }
+
+  .asociar-card {
+    padding: 14px;
+  }
+
+  .asociar-tabla th,
+  .asociar-tabla td {
+    padding: 11px 10px;
+  }
+}

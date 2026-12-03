@@ -54,6 +54,7 @@ from .services import (
     confirmar_reserva,
     rechazar_reserva,
     cancelar_reserva,
+    finalizar_reserva,
     _validar_recursos_reserva,
     )
 
@@ -259,6 +260,54 @@ class ReservaViewSet(viewsets.ModelViewSet):
             "reserva_id": reserva.pk,
             "estado": reserva.estado_reserva.estado,
         }, status=status.HTTP_200_OK)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="finalizar",
+    )
+    def finalizar(self, request, pk=None):
+        reserva = self.get_object()
+
+        try:
+            reserva = finalizar_reserva(
+                reserva_id=reserva.pk,
+                usuario=request.user,
+            )
+        except DjangoValidationError as error:
+            raise ValidationError(
+                error.message_dict
+                if hasattr(error, "message_dict")
+            else error.messages
+            )
+
+        return Response({
+            "mensaje": "Reserva finalizada correctamente.",
+            "reserva_id": reserva.pk,
+            "estado": reserva.estado_reserva.estado,
+        }, status=status.HTTP_200_OK)
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="actualizar-estados",
+    )
+    def actualizar_estados(self, request):
+        try:
+            resultado = actualizar_estados_reservas()
+        except DjangoValidationError as error:
+            raise ValidationError(
+                error.message_dict
+                if hasattr(error, "message_dict")
+                else error.messages
+            )
+
+        return Response({
+            "mensaje": "Estados de reservas actualizados correctamente.",
+            "canceladas": resultado["canceladas"],
+            "finalizadas": resultado["finalizadas"],
+        }, status=status.HTTP_200_OK)
+
 
     @action(
         detail=True,
@@ -552,9 +601,24 @@ class ReservaParticipanteViewSet(viewsets.ModelViewSet):
             reserva__usuarios_asociados__solicitante=True,
         ).distinct()
 
+
+    def validar_modificacion_asociaciones(self, reserva):
+        estado = reserva.estado_reserva.estado if reserva.estado_reserva else None
+
+        if estado not in (
+            EstadoReserva.Estados.PENDIENTE,
+            EstadoReserva.Estados.CONFIRMADA,
+        ):
+            raise ValidationError(
+                "Solo se pueden agregar o quitar participantes "
+                "de reservas pendientes o confirmadas."
+            )
+
     def perform_create(self, serializer):
         usuario = self.request.user
         reserva = serializer.validated_data["reserva"]
+
+        self.validar_modificacion_asociaciones(reserva)
 
         if not es_administrador(usuario):
             es_solicitante = (
@@ -580,22 +644,52 @@ class ReservaParticipanteViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         usuario = self.request.user
+        asociacion = serializer.instance
+        reserva = asociacion.reserva
+
+        estado = (
+            reserva.estado_reserva.estado
+            if reserva.estado_reserva
+            else None
+        )
+
+        datos = serializer.validated_data
 
         if not es_administrador(usuario):
-            reserva = serializer.validated_data.get(
-                "reserva",
-                serializer.instance.reserva,
-            )
-
             if not reserva.usuarios_asociados.filter(
                 usuario=usuario,
                 solicitante=True,
             ).exists():
                 raise PermissionDenied(
-                    "Solo podés asociar participantes a tus propias reservas."
+                    "Solo podés modificar asociaciones de tus propias reservas."
                 )
 
+        if estado == EstadoReserva.Estados.PENDIENTE:
+            if "presente" in datos:
+                raise ValidationError(
+                    "No se puede registrar asistencia en una reserva pendiente."
+                )
+
+        elif estado == EstadoReserva.Estados.CONFIRMADA:
+            pass
+
+        elif estado == EstadoReserva.Estados.FINALIZADA:
+            if set(datos.keys()) != {"presente"}:
+                raise ValidationError(
+                    "En una reserva finalizada solo se puede modificar la asistencia."
+                )
+
+        else:
+            raise ValidationError(
+                "No se pueden modificar asociaciones de esta reserva."
+            )
+
         serializer.save()
+
+
+    def perform_destroy(self, instance):
+        self.validar_modificacion_asociaciones(instance.reserva)
+        instance.delete()
 
 
 class SolicitudEquipoViewSet(viewsets.ModelViewSet):

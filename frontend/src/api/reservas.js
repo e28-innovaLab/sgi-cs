@@ -63,3 +63,44 @@ export function eliminarReserva(id) {
     method: 'DELETE',
   });
 }
+
+// Obtener todos los estados de reserva.
+export function listarEstadosReservas(options) {
+  return apiListarTodos('/estados-reservas/', options);
+}
+
+
+// Confirmar una reserva.
+export function confirmarReserva(id) {
+  return apiFetch(`/reservas/${id}/confirmar/`, {
+    method: 'POST',
+  });
+}
+
+// Rechazar una reserva.
+export function rechazarReserva(id) {
+  return apiFetch(`/reservas/${id}/rechazar/`, {
+    method: 'POST',
+  });
+}
+
+// Cancelar una reserva.
+export function cancelarReserva(id) {
+  return apiFetch(`/reservas/${id}/cancelar/`, {
+    method: 'POST',
+  });
+}
+
+// Finalizar una reserva.
+export function finalizarReserva(id) {
+  return apiFetch(`/reservas/${id}/finalizar/`, {
+    method: 'POST',
+  });
+}
+
+// Actualizar los estados de todas las reservas vencidas.
+export function actualizarEstadosReservas() {
+  return apiFetch('/reservas/actualizar-estados/', {
+    method: 'POST',
+  });
+}

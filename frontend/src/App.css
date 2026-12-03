@@ -2851,6 +2851,24 @@ body {
   background: #fff0f0;
 }
 
+.activity-status-button {
+  padding: 10px 16px;
+  border: 1px solid #222;
+  border-radius: 10px;
+  background-color: transparent;
+  color: #222;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.activity-status-button:hover {
+  background-color: #222;
+  color: #fff;
+}
+
 
 
 /* ==============================

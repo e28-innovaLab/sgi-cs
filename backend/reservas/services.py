@@ -1467,6 +1467,38 @@ def cancelar_reserva(reserva_id, usuario):
     return reserva
 
 
+def finalizar_reserva(reserva_id, usuario):
+    """Finaliza manualmente una reserva confirmada cuyo horario ya terminó."""
+    with transaction.atomic():
+        try:
+            reserva = Reserva.objects.select_for_update().get(pk=reserva_id)
+        except Reserva.DoesNotExist:
+            raise ValidationError("La reserva indicada no existe.")
+
+        if not es_administrador(usuario):
+            raise ValidationError("Solamente Administración puede finalizar reservas.")
+
+        if (
+            reserva.estado_reserva is None
+            or reserva.estado_reserva.estado != EstadoReserva.Estados.CONFIRMADA
+        ):
+            raise ValidationError("Solamente se pueden finalizar reservas confirmadas.")
+
+        fin = _obtener_fecha_hora_reserva(reserva, reserva.horario_fin)
+
+        if timezone.now() < fin:
+            raise ValidationError(
+                "Una reserva solamente puede finalizarse después de que haya terminado su horario."
+            )
+
+        reserva.estado_reserva = _obtener_estado_reserva(
+            EstadoReserva.Estados.FINALIZADA
+        )
+        reserva.save(update_fields=["estado_reserva"])
+
+    return reserva
+
+
 def finalizar_reservas_vencidas():
     """
     Cancela reservas pendientes que llegaron a su horario de inicio

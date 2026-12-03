@@ -14,9 +14,27 @@ class MigracionParticipantesTests(TransactionTestCase):
     def setUp(self):
         super().setUp()
         self.addCleanup(self.restaurar_migraciones)
+
         executor = MigrationExecutor(connection)
+
+        apps_actuales = executor.loader.project_state(
+            executor.loader.graph.leaf_nodes()
+        ).apps
+
+        EstadoReserva = apps_actuales.get_model(
+            'reservas',
+            'EstadoReserva',
+        )
+
+        EstadoReserva.objects.filter(
+            estado='Finalizada'
+        ).delete()
+
         executor.migrate(self.origen)
-        self.apps_anteriores = executor.loader.project_state(self.origen).apps
+
+        self.apps_anteriores = executor.loader.project_state(
+            self.origen
+        ).apps
 
     def restaurar_migraciones(self):
         executor = MigrationExecutor(connection)
