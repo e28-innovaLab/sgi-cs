@@ -104,3 +104,27 @@ export function actualizarEstadosReservas() {
     method: 'POST',
   });
 }
+
+
+// Consultar equipamiento disponible para una reserva.
+export function listarEquipamientoDisponible(id) {
+  return apiFetch(`/reservas/${id}/equipamiento-disponible/`);
+}
+
+// Crear una solicitud de equipamiento para una reserva.
+export function solicitarEquipamiento(id, datos) {
+  return apiFetch(`/reservas/${id}/solicitar-equipamiento/`, {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  });
+}
+
+// Eliminar una solicitud de equipamiento de una reserva.
+export function eliminarSolicitudEquipamiento(id, equipamientoId) {
+  return apiFetch(`/reservas/${id}/eliminar-solicitud-equipamiento/`, {
+    method: 'DELETE',
+    body: JSON.stringify({
+      equipamiento_id: equipamientoId,
+    }),
+  });
+}

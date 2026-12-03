@@ -15,6 +15,7 @@ import Categorias from './pages/Categorias.jsx';
 import EstadosReserva from './pages/EstadosReserva.jsx';
 import UsuariosPorReserva from './pages/UsuariosPorReserva.jsx';
 import Reservas from './pages/Reservas.jsx';
+import SolicitudesEquipos from './pages/SolicitudesEquipos.jsx';
 import { useStore } from './store.jsx';
 import Espacios from './pages/Espacios'
 import Equipamiento from './pages/Equipamiento'
@@ -324,6 +325,17 @@ async function agregarPedido(event) {
           </a>
 
           <a
+            className={`menu-item ${seccionActiva === 'solicitudes-equipos' ? 'active' : ''}`}
+            href="/solicitudes-equipos"
+            onClick={event => {
+              event.preventDefault();
+              irASeccion('solicitudes-equipos');
+            }}
+          >
+            ▤ <span>Solicitud de Equipos</span>
+          </a>
+
+          <a
             className={`menu-item ${seccionActiva === 'pedidos' ? 'active' : ''}`}
             href="/pedidos"
             onClick={event => {
@@ -606,6 +618,10 @@ async function agregarPedido(event) {
             setReservaEditando={setReservaEditando}
             recargarReservas={recargarReservas}
           />
+        )}
+
+        {seccionActiva === 'solicitudes-equipos' && (
+          <SolicitudesEquipos />
         )}
 
         {seccionActiva === 'actividades' && (

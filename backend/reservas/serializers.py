@@ -229,3 +229,24 @@ class UsuarioPorReservaSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id_usuario_por_reserva"]
         validators = []
+
+
+class EquipamientoDisponibleSerializer(serializers.Serializer):
+    id_equipamiento = serializers.IntegerField(
+        source="equipamiento.id_equipo",
+    )
+    nombre = serializers.CharField(
+        source="equipamiento.nombre",
+    )
+    categoria = serializers.CharField(
+        source="equipamiento.categoria.nombre",
+    )
+    aula = serializers.CharField(
+        source="equipamiento.aula.nombre",
+        allow_null=True,
+    )
+    cantidad_total = serializers.IntegerField()
+    cantidad_disponible = serializers.IntegerField()
+    trasladable = serializers.BooleanField(
+        source="equipamiento.trasladable",
+    )

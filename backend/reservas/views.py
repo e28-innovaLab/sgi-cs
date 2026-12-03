@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, action
-from rest_framework.exceptions import ValidationError, PermissionDenied
+from rest_framework.exceptions import ValidationError, PermissionDenied, MethodNotAllowed
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
@@ -38,6 +38,7 @@ from .serializers import (
     ReservaSerializer,
     SolicitudEquipoSerializer,
     UsuarioPorReservaSerializer,
+    EquipamientoDisponibleSerializer,
     )
 from .services import (
     obtener_aulas_disponibles,
@@ -56,6 +57,7 @@ from .services import (
     cancelar_reserva,
     finalizar_reserva,
     _validar_recursos_reserva,
+    obtener_equipamiento_disponible,
     )
 
 
@@ -507,6 +509,37 @@ class ReservaViewSet(viewsets.ModelViewSet):
         )
 
 
+    @action(
+        detail=True,
+        methods=["get"],
+        url_path="equipamiento-disponible",
+    )
+    def equipamiento_disponible(self, request, pk=None):
+        reserva = self.get_object()
+
+        try:
+            resultado = obtener_equipamiento_disponible(
+                fecha=reserva.fecha_reserva,
+                hora_inicio=reserva.horario_inicio,
+                hora_fin=reserva.horario_fin,
+                aulas=reserva.aulas.all(),
+                excluir_reserva_id=reserva.pk,
+            )
+
+            serializer = EquipamientoDisponibleSerializer(
+                resultado,
+                many=True,
+            )
+
+            return Response(
+                serializer.data,
+                status=status.HTTP_200_OK,
+            )
+
+        except DjangoValidationError as error:
+            raise ValidationError(error.messages)
+
+
 class ActividadViewSet(viewsets.ModelViewSet):
     serializer_class = ActividadSerializer
     permission_classes = [IsAuthenticated, PermisoActividad]
@@ -821,6 +854,15 @@ class SolicitudEquipoViewSet(viewsets.ModelViewSet):
 
         # Asignar la instancia actualizada para la respuesta de DRF.
         serializer.instance = solicitud
+
+    def destroy(self, request, *args, **kwargs):
+        raise MethodNotAllowed(
+            request.method,
+            detail=(
+                "Las solicitudes de equipamiento deben eliminarse "
+                "desde la reserva asociada."
+            ),
+        )
 
 
 class EstadoReservaViewSet(viewsets.ModelViewSet):

@@ -1,0 +1,131 @@
+/* Contenedor general */
+.solicitudes-equipos {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Campos de selección y formulario */
+.solicitudes-equipos .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.solicitudes-equipos label {
+  font-weight: 600;
+  color: #344054;
+}
+
+/* Desplegables e inputs */
+.solicitudes-equipos select,
+.solicitudes-equipos input {
+  width: 100%;
+  max-width: 440px;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #344054;
+  font: inherit;
+  font-size: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.solicitudes-equipos select {
+  cursor: pointer;
+}
+
+.solicitudes-equipos select:focus,
+.solicitudes-equipos input:focus {
+  outline: none;
+  border-color: #4776b5;
+  box-shadow: 0 0 0 3px rgba(71, 118, 181, 0.15);
+}
+
+/* Botones */
+.solicitudes-equipos button {
+  min-height: 42px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  background-color: #315f96;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.2s;
+}
+
+.solicitudes-equipos button:hover:not(:disabled) {
+  background-color: #244b79;
+}
+
+.solicitudes-equipos button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.solicitudes-equipos button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Formulario */
+.solicitudes-equipos .solicitud-formulario {
+  margin-top: 20px;
+  padding: 24px;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  background-color: #f9fafb;
+}
+
+.solicitudes-equipos .solicitud-formulario h3 {
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+/* Tabla */
+.solicitudes-equipos .asociar-tabla-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.solicitudes-equipos table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.solicitudes-equipos th,
+.solicitudes-equipos td {
+  padding: 13px 16px;
+  border-bottom: 1px solid #eaecf0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.solicitudes-equipos th {
+  background-color: #f9fafb;
+  color: #344054;
+  font-weight: 600;
+}
+
+.solicitudes-equipos tbody tr:hover {
+  background-color: #f9fafb;
+}
+
+/* Mensajes */
+.solicitudes-equipos .mensaje-exito {
+  margin: 12px 0;
+  color: #18794e;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.solicitudes-equipos .error-message {
+  margin: 12px 0;
+  color: #b42318;
+  font-size: 14px;
+}
