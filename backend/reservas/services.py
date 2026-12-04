@@ -546,7 +546,6 @@ def eliminar_usuario_reserva(reserva_id, usuario_id):
     asociacion.delete()
 
 
-
 def solicitar_equipamiento_reserva(
     reserva_id,
     equipamiento_id,
@@ -876,10 +875,10 @@ def eliminar_solicitud_equipamiento(
     equipamiento_id,
 ):
     """
-    Elimina una solicitud de equipamiento de una reserva.
+    Elimina una solicitud manual de equipamiento de una reserva.
 
-    La operación se realiza dentro de una transacción
-    para mantener la consistencia del stock.
+    Las solicitudes automáticas no pueden eliminarse directamente,
+    ya que son administradas por el sistema.
     """
 
     with transaction.atomic():
@@ -904,8 +903,8 @@ def eliminar_solicitud_equipamiento(
                 "El equipamiento indicado no existe."
             )
 
-        # 3. Buscamos la solicitud.
-        solicitud = SolicitudEquipo.objects.filter(
+        # 3. Buscamos y bloqueamos la solicitud.
+        solicitud = SolicitudEquipo.objects.select_for_update().filter(
             reserva=reserva,
             equipamiento=equipamiento,
         ).first()
@@ -915,7 +914,14 @@ def eliminar_solicitud_equipamiento(
                 "No existe una solicitud para ese equipamiento."
             )
 
-        # 4. Eliminamos la solicitud.
+        # 4. No permitimos eliminar solicitudes automáticas.
+        if solicitud.asignacion_automatica:
+            raise ValidationError(
+                "No se puede eliminar una solicitud de equipamiento "
+                "asignada automáticamente por el sistema."
+            )
+
+        # 5. Eliminamos la solicitud manual.
         solicitud.delete()
 
     return True
@@ -967,7 +973,6 @@ def obtener_o_crear_participante(datos):
         )
 
     return participante
-
 
 
 def asociar_participante_reserva(
@@ -1461,6 +1466,38 @@ def cancelar_reserva(reserva_id, usuario):
 
         reserva.estado_reserva = _obtener_estado_reserva(
             EstadoReserva.Estados.CANCELADA
+        )
+        reserva.save(update_fields=["estado_reserva"])
+
+    return reserva
+
+
+def finalizar_reserva(reserva_id, usuario):
+    """Finaliza manualmente una reserva confirmada cuyo horario ya terminó."""
+    with transaction.atomic():
+        try:
+            reserva = Reserva.objects.select_for_update().get(pk=reserva_id)
+        except Reserva.DoesNotExist:
+            raise ValidationError("La reserva indicada no existe.")
+
+        if not es_administrador(usuario):
+            raise ValidationError("Solamente Administración puede finalizar reservas.")
+
+        if (
+            reserva.estado_reserva is None
+            or reserva.estado_reserva.estado != EstadoReserva.Estados.CONFIRMADA
+        ):
+            raise ValidationError("Solamente se pueden finalizar reservas confirmadas.")
+
+        fin = _obtener_fecha_hora_reserva(reserva, reserva.horario_fin)
+
+        if timezone.now() < fin:
+            raise ValidationError(
+                "Una reserva solamente puede finalizarse después de que haya terminado su horario."
+            )
+
+        reserva.estado_reserva = _obtener_estado_reserva(
+            EstadoReserva.Estados.FINALIZADA
         )
         reserva.save(update_fields=["estado_reserva"])
 

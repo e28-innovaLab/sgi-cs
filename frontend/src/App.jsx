@@ -1,0 +1,690 @@
+import { apiFetch } from './api/client'
+import { listarActividades } from './api/actividades';
+import { crearReserva, listarReservas, actualizarReserva, eliminarReserva,
+  confirmarReserva, rechazarReserva, cancelarReserva, finalizarReserva, actualizarEstadosReservas } from './api/reservas';
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import './App.css'
+import Login from './components/Login'
+import Pedidos from './pages/Pedidos.jsx';
+import Actividades from './pages/Actividades.jsx';
+import Usuarios from './pages/Usuarios.jsx';
+import Participantes from './pages/Participantes.jsx';
+import AsociarParticipantes from './pages/AsociarParticipantes.jsx';
+import Categorias from './pages/Categorias.jsx';
+import EstadosReserva from './pages/EstadosReserva.jsx';
+import UsuariosPorReserva from './pages/UsuariosPorReserva.jsx';
+import Reservas from './pages/Reservas.jsx';
+import SolicitudesEquipos from './pages/SolicitudesEquipos.jsx';
+import { useStore } from './store.jsx';
+import Espacios from './pages/Espacios'
+import Equipamiento from './pages/Equipamiento'
+import { listarEspacios } from './api/espacios'
+import { useListaPorSeccion } from './useListaPorSeccion'
+import Calendario from './pages/Calendario.jsx';
+
+function App() {
+  const { state, dispatch } = useStore()
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  const [mensaje, setMensaje] = useState('')
+  const [verificandoSesion, setVerificandoSesion] = useState(true)
+  const [reservaEditando, setReservaEditando] = useState(null);
+  const formularioReservaRef = useRef(null);
+
+  useEffect(() => {
+    async function recuperarSesion() {
+      const token = sessionStorage.getItem('token')
+
+      if (!token) {
+        setVerificandoSesion(false)
+        return
+      }
+
+      try {
+        const usuario = await apiFetch('/auth/me/')
+        dispatch({ type: 'login', sesion: usuario })
+      } catch {
+        sessionStorage.removeItem('token')
+        dispatch({ type: 'logout' })
+      } finally {
+        setVerificandoSesion(false)
+      }
+    }
+
+    recuperarSesion()
+  }, [dispatch])
+
+
+  const seccionActiva =
+    location.pathname === '/'
+      ? 'inicio'
+      : location.pathname.replace('/', '')
+
+  const sesion = state.sesion
+  const esAdministrador = sesion?.rol?.nombre === 'ADMIN'
+  const puedeEditar = esAdministrador
+  useEffect(() => {
+    if (!verificandoSesion && sesion && !esAdministrador && seccionActiva === 'usuarios') {
+      navigate('/')
+    }
+  }, [verificandoSesion, sesion, esAdministrador, seccionActiva, navigate])
+
+  const vistaReservas = ['inicio', 'reservas', 'calendario'].includes(seccionActiva) ? seccionActiva : null
+  const vistaEspacios = ['inicio', 'calendario'].includes(seccionActiva) ? seccionActiva : null
+  const { datos: actividadesDisponibles, cargando: cargandoActividades, error: errorActividades } =
+    useListaPorSeccion(listarActividades, vistaReservas, sesion)
+  const { datos: reservasRegistradas, cargando: cargandoReservas, error: errorReservas, recargar: recargarReservas } =
+    useListaPorSeccion(listarReservas, vistaReservas, sesion)
+  const { datos: espacios, cargando: cargandoEspacios, error: errorEspacios } =
+    useListaPorSeccion(listarEspacios, vistaEspacios, sesion)
+
+  function irASeccion(seccion) {
+    navigate(seccion === 'inicio' ? '/' : `/${seccion}`)
+  }
+
+  function iniciarEdicionReserva(reserva) {
+  setReservaEditando(reserva.id_reserva);
+
+  const formulario = formularioReservaRef.current;
+
+  formulario.elements.namedItem('actividad').value = reserva.actividad;
+  formulario.elements.namedItem('fecha').value = reserva.fecha_reserva;
+  formulario.elements.namedItem('ini').value = reserva.horario_inicio.slice(0, 5);
+  formulario.elements.namedItem('fin').value = reserva.horario_fin.slice(0, 5);
+  formulario.elements.namedItem('detalle').value = reserva.detalle || '';
+  formulario.elements.namedItem('cod_reunion').value = reserva.cod_reunion || '';
+
+  setMensaje('');
+
+  formulario.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start',
+  });
+  }
+
+async function manejarEliminarReserva(reserva) {
+  const confirmar = window.confirm(
+    `¿Estás seguro de que querés eliminar la reserva de "${reserva.actividad_nombre}"?`
+  );
+
+  if (!confirmar) return;
+
+  setMensaje('');
+
+  try {
+    await eliminarReserva(reserva.id_reserva);
+
+    if (reservaEditando === reserva.id_reserva) {
+      formularioReservaRef.current.reset();
+      setReservaEditando(null);
+    }
+
+    setMensaje('Reserva eliminada correctamente.');
+
+    recargarReservas();
+  } catch (error) {
+    setMensaje(error.message);
+  }
+}
+
+async function manejarCambioEstadoReserva(reserva, accion) {
+  const acciones = {
+    confirmar: {
+      ejecutar: confirmarReserva,
+      confirmacion: '¿Estás seguro de que querés confirmar esta reserva?',
+      exito: 'Reserva confirmada correctamente.',
+    },
+    rechazar: {
+      ejecutar: rechazarReserva,
+      confirmacion: '¿Estás seguro de que querés rechazar esta reserva?',
+      exito: 'Reserva rechazada correctamente.',
+    },
+    cancelar: {
+      ejecutar: cancelarReserva,
+      confirmacion: '¿Estás seguro de que querés cancelar esta reserva?',
+      exito: 'Reserva cancelada correctamente.',
+    },
+    finalizar: {
+      ejecutar: finalizarReserva,
+      confirmacion: '¿Estás seguro de que querés finalizar esta reserva?',
+      exito: 'Reserva finalizada correctamente.',
+    },
+  };
+
+  const configuracion = acciones[accion];
+
+  if (!configuracion) return;
+
+  const confirmar = window.confirm(configuracion.confirmacion);
+
+  if (!confirmar) return;
+
+  setMensaje('');
+
+  try {
+    await configuracion.ejecutar(reserva.id_reserva);
+    setMensaje(configuracion.exito);
+    recargarReservas();
+  } catch (error) {
+    setMensaje(`No se pudo cambiar el estado: ${error.message}`);
+  }
+}
+
+
+async function manejarActualizarEstados() {
+  const confirmar = window.confirm(
+    '¿Querés actualizar los estados de todas las reservas vencidas?'
+  );
+
+  if (!confirmar) return;
+
+  setMensaje('');
+
+  try {
+    const resultado = await actualizarEstadosReservas();
+
+    setMensaje(
+      `Actualización completada: ${resultado.canceladas} reservas canceladas y ${resultado.finalizadas} reservas finalizadas.`
+    );
+
+    recargarReservas();
+  } catch (error) {
+    setMensaje(`No se pudieron actualizar los estados: ${error.message}`);
+  }
+}
+
+
+async function agregarPedido(event) {
+  event.preventDefault();
+
+  const formulario = event.currentTarget;
+  const datos = new FormData(formulario);
+
+  const actividad = Number(datos.get('actividad'));
+  const fecha = datos.get('fecha');
+  const horarioInicio = datos.get('ini');
+  const horarioFin = datos.get('fin');
+  const detalle = datos.get('detalle').trim();
+  const codReunion = datos.get('cod_reunion').trim();
+
+  if (horarioFin <= horarioInicio) {
+    setMensaje('La hora de finalización debe ser posterior a la hora de inicio.');
+    return;
+  }
+
+  const reserva = {
+    actividad,
+    fecha_reserva: fecha,
+    horario_inicio: `${horarioInicio}:00`,
+    horario_fin: `${horarioFin}:00`,
+    detalle,
+    cod_reunion: codReunion || null,
+  };
+
+  try {
+    if (reservaEditando !== null) {
+      await actualizarReserva(reservaEditando, reserva);
+      setMensaje('La reserva se actualizó correctamente.');
+    } else {
+      await crearReserva(reserva);
+      setMensaje('La reserva se registró correctamente.');
+    }
+
+    recargarReservas();
+
+    formulario.reset();
+    setReservaEditando(null);
+  } catch (error) {
+    setMensaje(`No se pudo guardar la reserva: ${error.message}`);
+  }
+}
+
+
+
+  const pendientes = reservasRegistradas.filter(
+    reserva => reserva.estado === 'Pendiente'
+  ).length;
+
+  const espaciosDisponibles = espacios.filter(
+    espacio => espacio.estado === 'DISPONIBLE'
+  ).length;
+
+  if (verificandoSesion) {
+    return <p>Verificando sesión...</p>
+  }
+
+  if (!sesion) {
+    return (
+      <Login
+        onLogin={(usuario) => dispatch({ type: 'login', sesion: usuario })}
+      />
+    )
+  }
+
+  return (
+    <div className="app">
+
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark">
+            <img src="/logo.jpg" alt="Logo de SIGES" />
+          </div>
+          <div>
+            <h1>SIGES</h1>
+            <span>Gestión de espacios</span>
+          </div>
+        </div>
+
+        <div className="menu-label">MENÚ PRINCIPAL</div>
+
+        <nav className="menu">
+
+          <a
+            className={`menu-item ${seccionActiva === 'inicio' ? 'active' : ''}`}
+            href="/"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('inicio')
+            }}
+          >
+            ▦ <span>Inicio</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'dashboard' ? 'active' : ''}`}
+            href="/dashboard"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('dashboard')
+            }}
+          >
+            ▥ <span>Dashboard</span>
+          </a>
+          <a
+            className={`menu-item ${seccionActiva === 'actividades' ? 'active' : ''}`}
+            href="/actividades"
+            onClick={event => {
+              event.preventDefault();
+              irASeccion('actividades');
+            }}
+          >
+            ▣ <span>Actividades</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'reservas' ? 'active' : ''}`}
+            href="/reservas"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('reservas')
+            }}
+          >
+            ▣ <span>Reservas</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'solicitudes-equipos' ? 'active' : ''}`}
+            href="/solicitudes-equipos"
+            onClick={event => {
+              event.preventDefault();
+              irASeccion('solicitudes-equipos');
+            }}
+          >
+            ▤ <span>Solicitud de Equipos</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'pedidos' ? 'active' : ''}`}
+            href="/pedidos"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('pedidos')
+            }}
+          >
+            ▤ <span>Pedidos</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'espacios' ? 'active' : ''}`}
+            href="/espacios"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('espacios')
+            }}
+          >
+            ⌂ <span>Espacios</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'recursos' ? 'active' : ''}`}
+            href="/recursos"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('recursos')
+            }}
+          >
+            ▤ <span>Recursos y equipos</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'categorias' ? 'active' : ''}`}
+            href="/categorias"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('categorias')
+            }}
+          >
+            ▦ <span>Categorías</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'estados-reserva' ? 'active' : ''}`}
+            href="/estados-reserva"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('estados-reserva')
+            }}
+          >
+            ▣ <span>Estados de reserva</span>
+          </a>
+
+          {esAdministrador && (
+            <a
+              className={`menu-item ${seccionActiva === 'usuarios' ? 'active' : ''}`}
+              href="/usuarios"
+              onClick={event => {
+                event.preventDefault()
+                irASeccion('usuarios')
+              }}
+            >
+              ▣ <span>Usuarios</span>
+            </a>
+          )}
+
+          {esAdministrador && (
+            <a
+              className={`menu-item ${seccionActiva === 'usuarios' ? 'active' : ''}`}
+              href="/usuarios-reserva"
+              onClick={event => {
+                event.preventDefault()
+                irASeccion('usuarios-reserva')
+              }}
+            >
+              ▣ <span>Usuarios por reserva</span>
+            </a>
+          )}
+
+          <a
+            className={`menu-item ${seccionActiva === 'participantes' ? 'active' : ''}`}
+            href="/participantes"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('participantes')
+            }}
+          >
+            ▣ <span>Participantes</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'asociar-participantes' ? 'active' : ''}`}
+            href="/asociar-participantes"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('asociar-participantes')
+            }}
+          >
+          ▣ <span>Asociar participantes</span>
+          </a>
+
+          <a
+            className={`menu-item ${seccionActiva === 'calendario' ? 'active' : ''}`}
+            href="/calendario"
+            onClick={event => {
+              event.preventDefault()
+              irASeccion('calendario')
+            }}
+          >
+            ▦ <span>Calendario</span>
+          </a>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="user-avatar">E28</div>
+          <div className="user-info">
+            <strong>Usuario SIGES</strong>
+            <span>Panel de gestión</span>
+          </div>
+          <button
+            className="logout-button"
+            type="button"
+            onClick={async () => {
+              try {
+                await apiFetch('/auth/logout/', { method: 'POST' })
+              } catch (error) {
+                console.error('Error al cerrar sesión:', error)
+              } finally {
+                sessionStorage.removeItem('token')
+                dispatch({ type: 'logout' })
+              }
+            }}
+          >
+            Cerrar sesión
+          </button>
+        </div>
+      </aside>
+
+      <main className="main-content">
+
+        <header className="topbar">
+          <div>
+            <span className="breadcrumb">
+              SIGES / {seccionActiva}
+            </span>
+            <h2>Panel de gestión</h2>
+          </div>
+
+          <div className="topbar-right">
+            <span className="system-status">
+              <span className="status-dot" />
+              Sistema operativo
+            </span>
+            <div className="top-avatar">E28</div>
+          </div>
+        </header>
+
+        {seccionActiva === 'inicio' && (
+          <>
+            <section className="welcome">
+              <div>
+                <span className="eyebrow">
+                  SISTEMA INTEGRAL DE GESTIÓN
+                </span>
+                <h2>¡Bienvenida a SIGES!</h2>
+                <p>
+                  Administrá espacios, recursos y solicitudes de reserva
+                  desde un solo lugar.
+                </p>
+              </div>
+              <div className="welcome-icon">▦</div>
+            </section>
+
+            {(errorEspacios || errorActividades || errorReservas) && (
+              <p role="alert">No se pudieron cargar todos los indicadores. {errorEspacios || errorActividades || errorReservas}</p>
+            )}
+            <section className="stats-grid">
+              <article className="stat-card">
+                <div className="stat-icon blue">▣</div>
+                <span>Espacios registrados</span>
+                <strong>{cargandoEspacios || errorEspacios ? '—' : espacios.length}</strong>
+                <small>Espacios del sistema</small>
+              </article>
+
+              <article className="stat-card">
+                <div className="stat-icon green">✓</div>
+                <span>Espacios disponibles</span>
+                <strong>{cargandoEspacios || errorEspacios ? '—' : espaciosDisponibles}</strong>
+                <small>Actualmente disponibles</small>
+              </article>
+
+              <article className="stat-card">
+                <div className="stat-icon orange">◷</div>
+                <span>Actividades registradas</span>
+                <strong>{cargandoActividades || errorActividades ? '—' : actividadesDisponibles.length}</strong>
+                <small>Total de actividades</small>
+              </article>
+
+              <article className="stat-card">
+                <div className="stat-icon purple">▤</div>
+                <span>Reservas</span>
+                <strong>{cargandoReservas || errorReservas ? '—' : pendientes}</strong>
+                <small>Reservas pendientes de confirmación</small>
+              </article>
+            </section>
+
+
+            <section className="panel reservation-panel">
+              <div className="panel-heading">
+                <div>
+                  <h3>Accesos rápidos</h3>
+                  <p>Continuá con las tareas principales de SIGES</p>
+                </div>
+              </div>
+
+              <div className="quick-actions">
+                <button type="button" onClick={() => irASeccion('reservas')}>
+                  <span>＋</span>
+                  <strong>Registrar un pedido</strong>
+                  <small>Ingresá una nueva solicitud</small>
+                </button>
+
+                <button type="button" onClick={() => irASeccion('espacios')}>
+                  <span>⌂</span>
+                  <strong>Consultar espacios</strong>
+                  <small>Revisá capacidad y estado</small>
+                </button>
+
+                <button type="button" onClick={() => irASeccion('recursos')}>
+                  <span>▤</span>
+                  <strong>Ver recursos</strong>
+                  <small>Equipos asociados a los espacios</small>
+                </button>
+              </div>
+            </section>
+          </>
+        )}
+        {seccionActiva === 'dashboard' && (
+          <section className="panel dashboard-embed-panel">
+            <div className="panel-heading">
+              <div>
+                <h3>Panel de control</h3>
+                <p>Estadísticas de reservas, actividades y equipamiento.</p>
+              </div>
+            </div>
+
+            <div className="dashboard-embed">
+              <iframe
+                title="Dashboard de estadísticas SIGES"
+                src="https://datastudio.google.com/embed/reporting/fc6b3b9d-4999-4e4a-8756-b8f6b9571cd5/page/UEJBG"
+                width="100%"
+                height="1100"
+                style={{ border: 0, width: '100%', minHeight: '80vh' }}
+                allowFullScreen
+                sandbox="allow-storage-access-by-user-activation allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+              />
+            </div>
+          </section>
+        )}
+
+        {seccionActiva === 'reservas' && (
+          <Reservas
+            rolUsuario={sesion?.rol?.nombre}
+            actividadesDisponibles={actividadesDisponibles}
+            cargandoActividades={cargandoActividades}
+            errorActividades={errorActividades}
+            reservasRegistradas={reservasRegistradas}
+            cargandoReservas={cargandoReservas}
+            errorReservas={errorReservas}
+            reservaEditando={reservaEditando}
+            formularioReservaRef={formularioReservaRef}
+            mensaje={mensaje}
+            setMensaje={setMensaje}
+            iniciarEdicionReserva={iniciarEdicionReserva}
+            manejarEliminarReserva={manejarEliminarReserva}
+            manejarCambioEstadoReserva={manejarCambioEstadoReserva}
+            manejarActualizarEstados={manejarActualizarEstados}
+            agregarPedido={agregarPedido}
+            setReservaEditando={setReservaEditando}
+            recargarReservas={recargarReservas}
+          />
+        )}
+
+        {seccionActiva === 'solicitudes-equipos' && (
+          <SolicitudesEquipos />
+        )}
+
+        {seccionActiva === 'actividades' && (
+            <Actividades />
+        )}
+
+        {seccionActiva === 'pedidos' && (
+          <section className="panel pedidos-panel">
+            <div className="panel-heading">
+              <div>
+                <h3>Gestión de pedidos</h3>
+                <p>Evaluá solicitudes y asigná espacios disponibles.</p>
+              </div>
+            </div>
+
+            <Pedidos />
+          </section>
+        )}
+
+        {seccionActiva === 'espacios' && <Espacios puedeEditar={puedeEditar} />}
+        {seccionActiva === 'recursos' && <Equipamiento puedeEditar={puedeEditar} />}
+        {seccionActiva === 'categorias' && (
+          <Categorias puedeEditar={puedeEditar} />
+        )}
+        {seccionActiva === 'estados-reserva' && <EstadosReserva />}
+        {seccionActiva === 'usuarios' && esAdministrador && (
+          <Usuarios />
+        )}
+        {seccionActiva === 'usuarios-reserva' && esAdministrador && (
+          <UsuariosPorReserva />
+        )}
+        {seccionActiva === 'participantes' && (
+          <Participantes />
+        )}
+        {seccionActiva === 'asociar-participantes' && (
+          <AsociarParticipantes />
+        )}
+        {seccionActiva === 'calendario' && (
+          <section className="panel" id="calendario">
+            <div className="panel-heading">
+              <div>
+                <h3>Calendario de actividades</h3>
+                <p>Consultá las reservas por fecha y espacio.</p>
+              </div>
+            </div>
+            <Calendario
+              reservas={reservasRegistradas}
+              espacios={espacios}
+              actividades={actividadesDisponibles}
+              cargando={cargandoReservas || cargandoEspacios || cargandoActividades}
+              error={errorReservas || errorEspacios || errorActividades}
+            />
+          </section>
+        )}
+
+        <footer className="footer">
+          SIGES · Sistema de gestión de espacios
+          <span>Versión de desarrollo</span>
+        </footer>
+
+      </main>
+    </div>
+  )
+}
+
+export default App
