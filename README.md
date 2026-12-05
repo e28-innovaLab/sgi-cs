@@ -150,5 +150,5 @@ Para ejecutar las pruebas utilizando PostgreSQL, podés ejecutar:
 ```powershell
 python manage.py test
 ```
-
+ 
 En ese caso, el usuario de base de datos debe tener permisos para crear la base de datos de pruebas.
