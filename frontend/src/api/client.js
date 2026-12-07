@@ -1,4 +1,4 @@
-const API_URL = '/api'
+const API_URL = 'https://sgi-cs.onrender.com/api'
 
 export async function apiFetch(endpoint, options = {}) {
   const token = sessionStorage.getItem('token')
