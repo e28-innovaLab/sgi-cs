@@ -65,6 +65,50 @@ Para conocer más detalles sobre la API, sus permisos y sus funcionalidades, con
 Los endpoints de indicadores, las reglas de alertas y la consolidación histórica
 se describen en [Reportes y alertas](backend/docs/REPORTES_Y_ALERTAS.md).
 
+## Publicación en Render
+
+El archivo [render.yaml](render.yaml) define el sitio React, la API Django con
+Gunicorn y PostgreSQL 18. Para desarrollo local, Vite sigue enviando las
+solicitudes de `/api` al backend local. En Render, el sitio se compila con la
+URL pública de la API que le asigna la plataforma.
+
+### Activación desde la cuenta del Centro
+
+1. Una vez aprobados la contratación y el envío del código, conectar a Render
+   el repositorio y la rama que contenga esta configuración. En el workspace
+   institucional Pro, elegir **New → Blueprint** y revisar el plan antes de
+   aplicarlo. La API usa 1 CPU y 2 GB de RAM. PostgreSQL usa 1 GB de RAM y
+   5 GB de disco, con acceso por red privada. Ambos están configurados en
+   Virginia. Si Infraestructura requiere otra región, cambiar ambos valores
+   de `region` antes de crear los servicios.
+2. En `CORS_ALLOWED_ORIGINS`, indicar el origen HTTPS del frontend, sin ruta
+   ni barra final. El nombre solicitado daría
+   `https://e28-siges-centro-web.onrender.com` si está disponible. Aplicar el
+   Blueprint inicia el primer despliegue y el uso de recursos pagos.
+3. Comprobar en el panel la URL real del sitio. Si Render asignó otro nombre,
+   actualizar `CORS_ALLOWED_ORIGINS` en la API y volver a desplegarla. Para
+   admitir también el dominio propio del Centro, separar los orígenes con comas.
+   Si se agrega un dominio propio a la API, incluir ese hostname en
+   `DJANGO_ALLOWED_HOSTS`. Las credenciales de PostgreSQL y la clave de Django
+   se asignan desde el Blueprint.
+4. En la consola del servicio de la API, ejecutar `python manage.py createsuperuser`
+   para crear la primera cuenta administradora. Las migraciones se aplican antes
+   de iniciar cada versión. La instalación nueva empieza con los roles y los
+   estados de reserva iniciales. El inventario y los usuarios del Centro se
+   cargan por separado.
+5. Comprobar que `/healthz/` en la API responda HTTP 204. Desde la web, abrir
+   directamente `/reservas`, iniciar sesión, registrar una reserva de prueba,
+   asignarle un aula y solicitar un equipo. Recargar la página y verificar los
+   datos guardados. Probar además una consulta desde el chat con el dominio
+   definitivo del sitio. El asistente usa un servicio de n8n que se aloja por
+   separado. Antes de cargar datos institucionales, verificar la
+   recuperación de una copia de PostgreSQL en una base separada.
+
+Las publicaciones posteriores son manuales. Si una versión cambia el contrato
+de la API, coordinar el despliegue del backend y del sitio. Las variables de
+Vite se incorporan durante la compilación, por lo que un cambio de URL de la
+API requiere volver a compilar el sitio.
+
 ## Instalación y ejecución
 
 ### Backend

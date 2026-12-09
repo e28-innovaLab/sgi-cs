@@ -1,0 +1,78 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - name: e28-siges-centro-api
+    type: web
+    runtime: python
+    rootDir: backend
+    region: virginia
+    plan: 1c-2g
+    autoDeployTrigger: 'off'
+    buildCommand: python -m pip install -r requirements-importacion.txt && python manage.py collectstatic --noinput
+    preDeployCommand: python manage.py migrate --noinput
+    startCommand: gunicorn config.wsgi:application --bind "0.0.0.0:$PORT" --workers 2
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: '3.13.15'
+      - key: DJANGO_DEBUG
+        value: 'false'
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      # Origen HTTPS exacto del sitio del Centro, sin barra final.
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: PUBLIC_ORIGIN
+        fromService:
+          type: web
+          name: e28-siges-centro-api
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: DB_HOST
+        fromDatabase:
+          name: e28-siges-centro-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: e28-siges-centro-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: e28-siges-centro-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: e28-siges-centro-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: e28-siges-centro-db
+          property: password
+      - key: DB_SSLMODE
+        value: require
+
+  - name: e28-siges-centro-web
+    type: web
+    runtime: static
+    rootDir: frontend
+    autoDeployTrigger: 'off'
+    buildCommand: npm ci --include=dev && VITE_API_URL="${API_PUBLIC_ORIGIN:?Falta el origen de la API}/api" npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: '24.22.3'
+      - key: API_PUBLIC_ORIGIN
+        fromService:
+          type: web
+          name: e28-siges-centro-api
+          envVarKey: PUBLIC_ORIGIN
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+databases:
+  - name: e28-siges-centro-db
+    region: virginia
+    plan: 0.5c-1g
+    postgresMajorVersion: '18'
+    diskSizeGB: 5
+    ipAllowList: []

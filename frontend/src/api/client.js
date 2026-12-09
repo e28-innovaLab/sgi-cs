@@ -1,4 +1,4 @@
-const API_URL = 'https://sgi-cs.onrender.com/api'
+const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
 
 export async function apiFetch(endpoint, options = {}) {
   const token = sessionStorage.getItem('token')
@@ -40,7 +40,7 @@ export async function apiFetch(endpoint, options = {}) {
 }
 
 // DRF puede devolver el enlace siguiente con la dirección interna del backend.
-// Conservamos la ruta de la colección y enviamos cada petición por el proxy /api.
+// Reutilizamos la URL pública configurada y conservamos los filtros de la página siguiente.
 export async function apiListarTodos(endpoint, options = {}) {
   const ruta = endpoint.split('?')[0]
   const registros = []

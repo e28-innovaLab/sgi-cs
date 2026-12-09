@@ -1,5 +1,7 @@
 from django.contrib import admin
+from django.http import HttpResponse
 from django.urls import include, path
+from django.views.decorators.http import require_safe
 from rest_framework.routers import DefaultRouter
 
 from reservas.views import (
@@ -14,6 +16,11 @@ from reservas.views import (
 )
 from espacios.views import AulaViewSet, CategoriaViewSet, EquipamientoViewSet
 from usuarios.views import LoginView, LogoutView, PerfilView, RolViewSet, UsuarioViewSet
+
+
+@require_safe
+def healthz(request):
+    return HttpResponse(status=204)
 
 
 router = DefaultRouter()
@@ -32,6 +39,7 @@ router.register("usuarios-reservas", UsuarioPorReservaViewSet, basename="usuario
 
 
 urlpatterns = [
+    path('healthz/', healthz, name='healthz'),
     path("admin/", admin.site.urls),
     path('api/auth/login/', LoginView.as_view(), name='login'),
     path('api/auth/logout/', LogoutView.as_view(), name='logout'),

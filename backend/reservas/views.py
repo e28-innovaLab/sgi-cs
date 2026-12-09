@@ -729,7 +729,7 @@ class SolicitudEquipoViewSet(viewsets.ModelViewSet):
     queryset = SolicitudEquipo.objects.select_related(
         "reserva",
         "equipamiento",
-    ).all()
+    ).order_by("pk")
 
     serializer_class = SolicitudEquipoSerializer
     permission_classes = [
